@@ -1,20 +1,15 @@
 ---
-author: Sat Naing
-pubDatetime: 2022-12-28T04:59:04.866Z
-modDatetime: 2026-06-03T00:00:00.000Z
-title: Dynamic OG image generation in AstroPaper blog posts
+author: komo
+pubDatetime: 2026-06-26T11:07:42+08:00
+modDatetime: 2026-06-26T14:51:23+08:00
+title: Building effective agents-Anthopic
 slug: dynamic-og-image-generation-in-astropaper-blog-posts
 featured: false
 draft: false
 tags:
-  - docs
-  - release
-description: New feature in AstroPaper v1.4.0, introducing dynamic OG image generation for blog posts.
+  - agent-engineer
+description: 考古 A社 24年 认同的 effective agent
 ---
-
-New feature in AstroPaper v1.4.0, introducing dynamic OG image generation for blog posts.
-
-![Dynamic OG image generation in AstroPaper blog posts](/posts/dynamic-og-image-generation-in-astropaper-blog-posts/index.png)
 
 ## Table of contents
 
@@ -83,3 +78,7 @@ If you change `cssVariable`, also update the matching key in:
 > - **Build time** grows with content volume — one PNG per eligible post is generated at build time. Generation is faster in v6 (PR [#632](https://github.com/satnaing/astro-paper/pull/632)), but on very large sites you can disable it with `features.dynamicOgImage: false` in `astro-paper.config.ts`.
 > - **RTL languages** are not supported yet.
 > - **Emoji** in titles can be tricky — some may not render correctly.
+
+## References
+https://www.anthropic.com/engineering/building-effective-agents
+https://platform.claude.com/cookbook/patterns-agents-basic-workflows
