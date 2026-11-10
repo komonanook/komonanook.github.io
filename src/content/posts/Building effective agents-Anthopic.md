@@ -2,8 +2,7 @@
 author: komo
 pubDatetime: 2026-06-26T11:07:42+08:00
 modDatetime: 2026-06-26T14:51:23+08:00
-title: Building effective agents-Anthopic
-slug: dynamic-og-image-generation-in-astropaper-blog-posts
+title: Building Effective Agents：Anthropic 的 agent 设计范式
 featured: false
 draft: false
 tags:
