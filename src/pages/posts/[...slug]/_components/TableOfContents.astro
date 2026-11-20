@@ -1,0 +1,299 @@
+---
+import IconMenuDeep from "@/assets/icons/IconMenuDeep.svg";
+import IconX from "@/assets/icons/IconX.svg";
+
+export interface Props {
+  headings: Array<{
+    depth: number;
+    slug: string;
+    text: string;
+  }>;
+}
+
+const { headings } = Astro.props;
+
+// Filter out h1 and deep headings (> h3), plus any TOC heading itself
+const filteredHeadings = (headings ?? []).filter(
+  heading =>
+    heading.depth >= 2 &&
+    heading.depth <= 3 &&
+    heading.slug !== "table-of-contents" &&
+    heading.text.trim().toLowerCase() !== "table of contents"
+);
+---
+
+{
+  filteredHeadings.length >= 2 && (
+    <>
+      {/* ============================================================== */}
+      {/* 1. Desktop Sticky Floating Sidebar (>= 1280px / xl)             */}
+      {/* ============================================================== */}
+      <aside
+        id="desktop-toc-aside"
+        class="hidden min-[1280px]:block absolute top-8 left-full ml-8 w-60 xl:w-64 h-[calc(100%-2rem)]"
+        aria-label="Table of contents"
+      >
+        <div class="sticky top-20 max-h-[calc(100vh-6rem)] flex flex-col">
+          <div class="flex items-center gap-2 pb-2 mb-3 border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none">
+            <IconMenuDeep class="size-4 text-accent" />
+            <span>Table of Contents</span>
+          </div>
+
+          <nav
+            id="desktop-toc-nav"
+            class="overflow-y-auto pr-2 text-xs scrollbar-thin scrollbar-thumb-muted"
+          >
+            <ul class="space-y-1 relative border-s border-border">
+              {filteredHeadings.map(h => (
+                <li
+                  class:list={[
+                    h.depth === 2 ? "ps-3 font-normal" : "ps-6 text-muted-foreground/90",
+                  ]}
+                >
+                  <a
+                    href={`#${h.slug}`}
+                    data-slug={h.slug}
+                    class="toc-link block py-1.5 transition-colors duration-150 line-clamp-2 border-s-2 border-transparent -ms-[1px] ps-2.5 text-muted-foreground hover:text-foreground leading-snug"
+                  >
+                    {h.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </aside>
+
+      {/* ============================================================== */}
+      {/* 2. Mobile Floating Button & Drawer (< 1280px)                   */}
+      {/* ============================================================== */}
+      <div
+        id="mobile-toc-trigger-container"
+        class="fixed inset-e-4 bottom-24 z-40 min-[1280px]:hidden translate-y-14 opacity-0 transition duration-500"
+      >
+        <button
+          id="mobile-toc-btn"
+          type="button"
+          aria-label="Open Table of Contents"
+          class="flex size-12 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-lg backdrop-blur-md hover:text-accent focus-visible:outline-2"
+        >
+          <IconMenuDeep class="size-5" />
+        </button>
+      </div>
+
+      {/* Mobile Drawer Backdrop & Modal */}
+      <div
+        id="mobile-toc-dialog"
+        class="fixed inset-0 z-50 min-[1280px]:hidden hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs transition-opacity duration-300"
+      >
+        <div
+          id="mobile-toc-panel"
+          class="bg-background border border-border w-full sm:max-w-md max-h-[75vh] rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden transform transition duration-300 translate-y-full sm:translate-y-4"
+        >
+          <div class="flex items-center justify-between px-5 py-3.5 border-b border-border bg-muted/40">
+            <div class="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <IconMenuDeep class="size-4 text-accent" />
+              <span>Table of Contents</span>
+            </div>
+            <button
+              id="mobile-toc-close"
+              type="button"
+              aria-label="Close Table of Contents"
+              class="p-1 rounded-md text-muted-foreground hover:text-foreground"
+            >
+              <IconX class="size-5" />
+            </button>
+          </div>
+
+          <div class="overflow-y-auto px-5 py-4 max-h-[calc(75vh-4rem)]">
+            <ul class="space-y-1 border-s border-border">
+              {filteredHeadings.map(h => (
+                <li
+                  class:list={[
+                    h.depth === 2 ? "ps-3 font-medium" : "ps-6 text-sm text-muted-foreground",
+                  ]}
+                >
+                  <a
+                    href={`#${h.slug}`}
+                    data-slug={h.slug}
+                    class="mobile-toc-link block py-2 border-s-2 border-transparent -ms-[1px] ps-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors leading-relaxed"
+                  >
+                    {h.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+<style>
+  /* Active item styling for desktop TOC */
+  :global(.toc-link.is-active) {
+    color: var(--color-foreground) !important;
+    font-weight: 600 !important;
+    border-color: var(--color-accent) !important;
+    background-color: color-mix(in srgb, var(--color-accent) 8%, transparent);
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+  }
+
+  /* Active item styling for mobile drawer */
+  :global(.mobile-toc-link.is-active) {
+    color: var(--color-foreground) !important;
+    font-weight: 600 !important;
+    border-color: var(--color-accent) !important;
+  }
+
+  /* Hide the redundant inline markdown TOC details at the top on desktop */
+  @media (min-width: 1280px) {
+    :global(#article #table-of-contents),
+    :global(#article #table-of-contents + details) {
+      display: none !important;
+    }
+  }
+</style>
+
+<script is:inline data-astro-rerun>
+  function initTableOfContents() {
+    const desktopLinks = Array.from(document.querySelectorAll(".toc-link"));
+    const mobileLinks = Array.from(document.querySelectorAll(".mobile-toc-link"));
+    const headings = Array.from(
+      document.querySelectorAll("article h2[id], article h3[id]")
+    ).filter(h => h.id !== "table-of-contents");
+
+    if (headings.length === 0) return;
+
+    // --- 1. Scrollspy: Active Heading Highlighting ---
+    let activeSlug = "";
+    const desktopNav = document.getElementById("desktop-toc-nav");
+
+    function updateActiveHeading() {
+      const scrollPos = window.scrollY + 120;
+      let current = headings[0];
+
+      // At bottom of page: highlight the last heading
+      if (
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 60
+      ) {
+        current = headings[headings.length - 1];
+      } else {
+        for (const heading of headings) {
+          if (heading.offsetTop <= scrollPos) {
+            current = heading;
+          } else {
+            break;
+          }
+        }
+      }
+
+      const slug = current ? current.id : "";
+      if (slug === activeSlug) return;
+      activeSlug = slug;
+
+      // Update desktop links
+      let activeDesktopLink = null;
+      for (const link of desktopLinks) {
+        const isActive = link.getAttribute("data-slug") === activeSlug;
+        link.classList.toggle("is-active", isActive);
+        if (isActive) activeDesktopLink = link;
+      }
+
+      // Update mobile links
+      for (const link of mobileLinks) {
+        const isActive = link.getAttribute("data-slug") === activeSlug;
+        link.classList.toggle("is-active", isActive);
+      }
+
+      // Smooth scroll the desktop TOC container if active item scrolls out of view
+      if (activeDesktopLink && desktopNav) {
+        const navRect = desktopNav.getBoundingClientRect();
+        const linkRect = activeDesktopLink.getBoundingClientRect();
+        if (linkRect.top < navRect.top + 30 || linkRect.bottom > navRect.bottom - 30) {
+          activeDesktopLink.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+      }
+    }
+
+    // --- 2. Mobile Floating Button Visibility & Dialog Controls ---
+    const mobileTrigger = document.getElementById("mobile-toc-trigger-container");
+    const mobileBtn = document.getElementById("mobile-toc-btn");
+    const mobileDialog = document.getElementById("mobile-toc-dialog");
+    const mobilePanel = document.getElementById("mobile-toc-panel");
+    const mobileClose = document.getElementById("mobile-toc-close");
+
+    function updateMobileTrigger() {
+      if (!mobileTrigger) return;
+      const show = window.scrollY > 250;
+      mobileTrigger.classList.toggle("opacity-100", show);
+      mobileTrigger.classList.toggle("translate-y-0", show);
+      mobileTrigger.classList.toggle("opacity-0", !show);
+      mobileTrigger.classList.toggle("translate-y-14", !show);
+    }
+
+    function openMobileDialog() {
+      if (!mobileDialog || !mobilePanel) return;
+      mobileDialog.classList.remove("hidden");
+      mobileDialog.classList.add("flex");
+      requestAnimationFrame(() => {
+        mobilePanel.classList.remove("translate-y-full", "sm:translate-y-4");
+        mobilePanel.classList.add("translate-y-0");
+      });
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeMobileDialog() {
+      if (!mobileDialog || !mobilePanel) return;
+      mobilePanel.classList.remove("translate-y-0");
+      mobilePanel.classList.add("translate-y-full", "sm:translate-y-4");
+      setTimeout(() => {
+        mobileDialog.classList.remove("flex");
+        mobileDialog.classList.add("hidden");
+        document.body.style.overflow = "";
+      }, 250);
+    }
+
+    if (mobileBtn) {
+      mobileBtn.onclick = openMobileDialog;
+    }
+    if (mobileClose) {
+      mobileClose.onclick = closeMobileDialog;
+    }
+    if (mobileDialog) {
+      mobileDialog.onclick = (e) => {
+        if (e.target === mobileDialog) closeMobileDialog();
+      };
+    }
+
+    // Close mobile modal when clicking any TOC link
+    for (const link of mobileLinks) {
+      link.addEventListener("click", () => {
+        closeMobileDialog();
+      });
+    }
+
+    // --- 3. Scroll Listener with RAF Throttling ---
+    let ticking = false;
+    function onScroll() {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          updateActiveHeading();
+          updateMobileTrigger();
+          ticking = false;
+        });
+        ticking = true;
+      }
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    // Initial evaluation
+    updateActiveHeading();
+    updateMobileTrigger();
+  }
+
+  initTableOfContents();
+</script>

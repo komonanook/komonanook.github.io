@@ -37,3 +37,6 @@ compose.override.yaml
 # tldraw 绘图脚本（本地临时工具，不入库）
 .tldraw-*.js
 .tldraw-*.md
+
+# claude desktop / cli
+.claude/
