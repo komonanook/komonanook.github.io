@@ -37,23 +37,29 @@ const date = datetime.format("D MMM, YYYY");
 ---
 
 <div
-  class:list={["text-muted-foreground flex items-center gap-x-2", className]}
+  class:list={[
+    "text-muted-foreground/85 flex items-center gap-x-1.5",
+    className,
+  ]}
 >
   <IconCalendar
     class:list={[
-      "inline-block size-6 min-w-5.5",
-      { "scale-90": size === "sm" },
+      "inline-block shrink-0",
+      size === "sm" ? "size-3.5" : "size-4.5",
     ]}
   />
   {
     isModified && (
-      <span class:list={["text-sm", { "sm:text-base": size === "lg" }]}>
+      <span class:list={[size === "sm" ? "text-xs" : "text-sm sm:text-base"]}>
         {t.post.updatedAt}:
       </span>
     )
   }
   <time
-    class:list={["text-sm", { "sm:text-base": size === "lg" }]}
+    class:list={[
+      "tabular-nums",
+      size === "sm" ? "text-xs" : "text-sm sm:text-base",
+    ]}
     datetime={datetime.toISOString()}
   >
     {date}

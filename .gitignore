@@ -40,3 +40,7 @@ compose.override.yaml
 
 # claude desktop / cli
 .claude/
+.agents/
+
+# temporary local files
+.tmp-*

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { APIRoute } from "astro";
 import satori from "satori";
 import sharp from "sharp";
@@ -6,6 +8,17 @@ import { getFontPathByWeight } from "@/utils/getFontPathByWeight";
 import config from "@/config";
 
 export const GET: APIRoute = async context => {
+  if (!config.features.dynamicOgImage) {
+    const defaultOgPath = path.resolve("public", config.site.ogImage);
+    const fileBuffer = fs.readFileSync(defaultOgPath);
+    const ext = path.extname(defaultOgPath).toLowerCase();
+    const contentType =
+      ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : "image/png";
+    return new Response(new Uint8Array(fileBuffer), {
+      headers: { "Content-Type": contentType },
+    });
+  }
+
   const fonts = fontData["--font-google-sans-code"];
   const regularFontPath = getFontPathByWeight(fonts, 400);
   const boldFontPath = getFontPathByWeight(fonts, 700);

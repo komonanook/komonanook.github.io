@@ -1,9 +1,11 @@
 ---
+import "katex/dist/katex.min.css";
 import Layout from "./Layout.astro";
 import config from "@/config";
 
 type Props = {
   title?: string;
+  author?: string;
   description?: string;
   ogImage?: string;
   canonicalURL?: string;
@@ -13,8 +15,15 @@ type Props = {
 
 const { site } = config;
 
-const { title, description, ogImage, canonicalURL, pubDatetime, modDatetime } =
-  Astro.props;
+const {
+  title,
+  author = site.author,
+  description,
+  ogImage,
+  canonicalURL,
+  pubDatetime,
+  modDatetime,
+} = Astro.props;
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -26,14 +35,14 @@ const structuredData = {
   author: [
     {
       "@type": "Person",
-      name: site.author,
+      name: author,
       ...(site.profile && { url: site.profile }),
     },
   ],
 };
 ---
 
-<Layout {title} {description} {ogImage} {canonicalURL}>
+<Layout {title} {author} {description} {ogImage} {canonicalURL}>
   <Fragment slot="head">
     <!-- Override og:type for article pages -->
     <meta property="og:type" content="article" />

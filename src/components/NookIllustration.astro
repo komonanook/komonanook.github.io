@@ -1,0 +1,219 @@
+---
+type Props = {
+  class?: string;
+};
+
+const { class: className = "" } = Astro.props;
+---
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 184 88"
+  fill="none"
+  aria-hidden="true"
+  class:list={["nook-illustration text-foreground/85 select-none", className]}
+>
+  <defs>
+    <linearGradient
+      id="nook-lamp-glow"
+      x1="50"
+      y1="34"
+      x2="78"
+      y2="76"
+      gradientUnits="userSpaceOnUse"
+    >
+      <stop offset="0%" stop-color="currentColor" class="nook-lamp-stop-start"
+      ></stop>
+      <stop offset="100%" stop-color="currentColor" stop-opacity="0"></stop>
+    </linearGradient>
+  </defs>
+
+  {/* Subtle top-right nook corner frame & focus sparkle */}
+  <path
+    d="M144 12H170V38"
+    stroke="currentColor"
+    stroke-opacity="0.18"
+    stroke-width="1.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"></path>
+  <path
+    d="M159 21.5L160.1 24.6L163.2 25.7L160.1 26.8L159 29.9L157.9 26.8L154.8 25.7L157.9 24.6Z"
+    fill="currentColor"
+    fill-opacity="0.5"></path>
+  <circle cx="149.5" cy="19.5" r="1" fill="currentColor" fill-opacity="0.3"
+  ></circle>
+
+  {/* Soft desk lamp light cone (gently brighter in dark mode) */}
+  <path d="M44 35L57 30L92 76H33L44 35Z" fill="url(#nook-lamp-glow)"></path>
+
+  {/* Desk baseline */}
+  <line
+    x1="12"
+    y1="76"
+    x2="172"
+    y2="76"
+    stroke="currentColor"
+    stroke-opacity="0.32"
+    stroke-width="1.3"
+    stroke-linecap="round"></line>
+
+  {/* Minimalist architect desk lamp */}
+  <path
+    d="M22 76H42"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"></path>
+  <path
+    d="M32 76L24 50L44 31"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"></path>
+  <circle
+    cx="24"
+    cy="50"
+    r="1.8"
+    fill="var(--color-background)"
+    stroke="currentColor"
+    stroke-width="1.4"></circle>
+  {/* Angled conical lampshade */}
+  <path
+    d="M42 29L49 26L58 31L44 36.5Z"
+    fill="var(--color-background)"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linejoin="round"></path>
+  <circle cx="51" cy="34.2" r="1.25" fill="currentColor" fill-opacity="0.65"
+  ></circle>
+
+  {/* Minimal laptop / terminal */}
+  <rect
+    x="68"
+    y="42"
+    width="48"
+    height="30"
+    rx="3"
+    fill="var(--color-background)"
+    stroke="currentColor"
+    stroke-width="1.5"></rect>
+  <path
+    d="M74.5 50L78 52.5L74.5 55"
+    stroke="currentColor"
+    stroke-width="1.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"></path>
+  <rect
+    x="81"
+    y="54.1"
+    width="5"
+    height="1.5"
+    rx="0.5"
+    fill="currentColor"
+    class="nook-cursor"></rect>
+  <line
+    x1="74.5"
+    y1="60.5"
+    x2="98"
+    y2="60.5"
+    stroke="currentColor"
+    stroke-opacity="0.32"
+    stroke-width="1.4"
+    stroke-linecap="round"></line>
+  <line
+    x1="74.5"
+    y1="65"
+    x2="90"
+    y2="65"
+    stroke="currentColor"
+    stroke-opacity="0.2"
+    stroke-width="1.4"
+    stroke-linecap="round"></line>
+  <path
+    d="M61 72H123L120 76H64L61 72Z"
+    fill="var(--color-background)"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linejoin="round"></path>
+
+  {/* Warm coffee mug */}
+  <path
+    d="M136 60H151V72C151 74.2 149.2 76 147 76H140C137.8 76 136 74.2 136 72V60Z"
+    fill="var(--color-background)"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linejoin="round"></path>
+  <path
+    d="M151 63H154C155.8 63 157 64.2 157 66C157 67.8 155.8 69 154 69H151"
+    stroke="currentColor"
+    stroke-width="1.4"
+    stroke-linecap="round"></path>
+
+  {/* Delicate rising steam wisps */}
+  <path
+    d="M140.5 55.5C139.5 53.5 141.5 51.8 140.5 49.5"
+    stroke="currentColor"
+    stroke-opacity="0.45"
+    stroke-width="1.2"
+    stroke-linecap="round"
+    class="nook-steam-1"></path>
+  <path
+    d="M146 55C145 52.8 147 51 146 48.5"
+    stroke="currentColor"
+    stroke-opacity="0.35"
+    stroke-width="1.2"
+    stroke-linecap="round"
+    class="nook-steam-2"></path>
+</svg>
+
+<style>
+  .nook-lamp-stop-start {
+    stop-opacity: 0.08;
+  }
+
+  :global(html[data-theme="dark"]) .nook-lamp-stop-start {
+    stop-opacity: 0.2;
+  }
+
+  .nook-cursor {
+    animation: nook-blink 1.6s steps(1, end) infinite;
+  }
+
+  .nook-steam-1 {
+    animation: nook-steam 3.6s ease-in-out infinite;
+  }
+
+  .nook-steam-2 {
+    animation: nook-steam 3.6s ease-in-out 1.4s infinite;
+  }
+
+  @keyframes nook-blink {
+    0%,
+    55% {
+      opacity: 1;
+    }
+    56%,
+    100% {
+      opacity: 0.15;
+    }
+  }
+
+  @keyframes nook-steam {
+    0%,
+    100% {
+      transform: translateY(0);
+      opacity: 0.35;
+    }
+    50% {
+      transform: translateY(-2px);
+      opacity: 0.7;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nook-cursor,
+    .nook-steam-1,
+    .nook-steam-2 {
+      animation: none;
+    }
+  }
+</style>

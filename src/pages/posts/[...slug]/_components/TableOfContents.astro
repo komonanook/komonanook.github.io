@@ -30,30 +30,32 @@ const filteredHeadings = (headings ?? []).filter(
       {/* ============================================================== */}
       <aside
         id="desktop-toc-aside"
-        class="hidden min-[1280px]:block absolute top-8 left-full ml-8 w-60 xl:w-64 h-[calc(100%-2rem)]"
+        class="absolute top-8 left-full ml-6 hidden h-[calc(100%-2rem)] w-52 min-[1280px]:block min-[1360px]:ml-8 min-[1360px]:w-60 min-[1440px]:w-64"
         aria-label="Table of contents"
       >
-        <div class="sticky top-20 max-h-[calc(100vh-6rem)] flex flex-col">
-          <div class="flex items-center gap-2 pb-2 mb-3 border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none">
-            <IconMenuDeep class="size-4 text-accent" />
+        <div class="sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col">
+          <div class="border-border text-muted-foreground mb-3 flex items-center gap-2 border-b pb-2 text-xs font-semibold tracking-wider uppercase select-none">
+            <IconMenuDeep class="text-accent size-4" />
             <span>Table of Contents</span>
           </div>
 
           <nav
             id="desktop-toc-nav"
-            class="overflow-y-auto pr-2 text-xs scrollbar-thin scrollbar-thumb-muted"
+            class="scrollbar-thumb-muted scrollbar-thin overflow-y-auto pr-2 text-xs"
           >
-            <ul class="space-y-1 relative border-s border-border">
+            <ul class="border-border relative space-y-1 border-s">
               {filteredHeadings.map(h => (
                 <li
                   class:list={[
-                    h.depth === 2 ? "ps-3 font-normal" : "ps-6 text-muted-foreground/90",
+                    h.depth === 2
+                      ? "ps-3 font-normal"
+                      : "text-muted-foreground/90 ps-6",
                   ]}
                 >
                   <a
                     href={`#${h.slug}`}
                     data-slug={h.slug}
-                    class="toc-link block py-1.5 transition-colors duration-150 line-clamp-2 border-s-2 border-transparent -ms-[1px] ps-2.5 text-muted-foreground hover:text-foreground leading-snug"
+                    class="toc-link text-muted-foreground hover:text-foreground -ms-[1px] line-clamp-2 block border-s-2 border-transparent py-1.5 ps-2.5 leading-snug transition-colors duration-150"
                   >
                     {h.text}
                   </a>
@@ -69,13 +71,13 @@ const filteredHeadings = (headings ?? []).filter(
       {/* ============================================================== */}
       <div
         id="mobile-toc-trigger-container"
-        class="fixed inset-e-4 bottom-24 z-40 min-[1280px]:hidden translate-y-14 opacity-0 transition duration-500"
+        class="fixed inset-e-4 bottom-24 z-40 translate-y-14 opacity-0 transition duration-500 min-[1280px]:hidden"
       >
         <button
           id="mobile-toc-btn"
           type="button"
           aria-label="Open Table of Contents"
-          class="flex size-12 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-lg backdrop-blur-md hover:text-accent focus-visible:outline-2"
+          class="border-border bg-background/90 text-foreground hover:text-accent flex size-12 items-center justify-center rounded-full border shadow-lg backdrop-blur-md focus-visible:outline-2"
         >
           <IconMenuDeep class="size-5" />
         </button>
@@ -84,39 +86,41 @@ const filteredHeadings = (headings ?? []).filter(
       {/* Mobile Drawer Backdrop & Modal */}
       <div
         id="mobile-toc-dialog"
-        class="fixed inset-0 z-50 min-[1280px]:hidden hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs transition-opacity duration-300"
+        class="fixed inset-0 z-50 hidden items-end justify-center bg-black/50 backdrop-blur-xs transition-opacity duration-300 min-[1280px]:hidden sm:items-center"
       >
         <div
           id="mobile-toc-panel"
-          class="bg-background border border-border w-full sm:max-w-md max-h-[75vh] rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden transform transition duration-300 translate-y-full sm:translate-y-4"
+          class="bg-background border-border flex max-h-[75vh] w-full translate-y-full transform flex-col overflow-hidden rounded-t-2xl border shadow-2xl transition duration-300 sm:max-w-md sm:translate-y-4 sm:rounded-2xl"
         >
-          <div class="flex items-center justify-between px-5 py-3.5 border-b border-border bg-muted/40">
-            <div class="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <IconMenuDeep class="size-4 text-accent" />
+          <div class="border-border bg-muted/40 flex items-center justify-between border-b px-5 py-3.5">
+            <div class="text-foreground flex items-center gap-2 text-sm font-semibold">
+              <IconMenuDeep class="text-accent size-4" />
               <span>Table of Contents</span>
             </div>
             <button
               id="mobile-toc-close"
               type="button"
               aria-label="Close Table of Contents"
-              class="p-1 rounded-md text-muted-foreground hover:text-foreground"
+              class="text-muted-foreground hover:text-foreground rounded-md p-1"
             >
               <IconX class="size-5" />
             </button>
           </div>
 
-          <div class="overflow-y-auto px-5 py-4 max-h-[calc(75vh-4rem)]">
-            <ul class="space-y-1 border-s border-border">
+          <div class="max-h-[calc(75vh-4rem)] overflow-y-auto px-5 py-4">
+            <ul class="border-border space-y-1 border-s">
               {filteredHeadings.map(h => (
                 <li
                   class:list={[
-                    h.depth === 2 ? "ps-3 font-medium" : "ps-6 text-sm text-muted-foreground",
+                    h.depth === 2
+                      ? "ps-3 font-medium"
+                      : "text-muted-foreground ps-6 text-sm",
                   ]}
                 >
                   <a
                     href={`#${h.slug}`}
                     data-slug={h.slug}
-                    class="mobile-toc-link block py-2 border-s-2 border-transparent -ms-[1px] ps-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors leading-relaxed"
+                    class="mobile-toc-link text-muted-foreground hover:text-foreground -ms-[1px] block border-s-2 border-transparent py-2 ps-2.5 text-sm leading-relaxed transition-colors"
                   >
                     {h.text}
                   </a>
@@ -160,7 +164,9 @@ const filteredHeadings = (headings ?? []).filter(
 <script is:inline data-astro-rerun>
   function initTableOfContents() {
     const desktopLinks = Array.from(document.querySelectorAll(".toc-link"));
-    const mobileLinks = Array.from(document.querySelectorAll(".mobile-toc-link"));
+    const mobileLinks = Array.from(
+      document.querySelectorAll(".mobile-toc-link")
+    );
     const headings = Array.from(
       document.querySelectorAll("article h2[id], article h3[id]")
     ).filter(h => h.id !== "table-of-contents");
@@ -183,7 +189,9 @@ const filteredHeadings = (headings ?? []).filter(
         current = headings[headings.length - 1];
       } else {
         for (const heading of headings) {
-          if (heading.offsetTop <= scrollPos) {
+          const headingTop =
+            heading.getBoundingClientRect().top + window.scrollY;
+          if (headingTop <= scrollPos) {
             current = heading;
           } else {
             break;
@@ -213,14 +221,22 @@ const filteredHeadings = (headings ?? []).filter(
       if (activeDesktopLink && desktopNav) {
         const navRect = desktopNav.getBoundingClientRect();
         const linkRect = activeDesktopLink.getBoundingClientRect();
-        if (linkRect.top < navRect.top + 30 || linkRect.bottom > navRect.bottom - 30) {
-          activeDesktopLink.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        if (
+          linkRect.top < navRect.top + 30 ||
+          linkRect.bottom > navRect.bottom - 30
+        ) {
+          activeDesktopLink.scrollIntoView({
+            block: "nearest",
+            behavior: "smooth",
+          });
         }
       }
     }
 
     // --- 2. Mobile Floating Button Visibility & Dialog Controls ---
-    const mobileTrigger = document.getElementById("mobile-toc-trigger-container");
+    const mobileTrigger = document.getElementById(
+      "mobile-toc-trigger-container"
+    );
     const mobileBtn = document.getElementById("mobile-toc-btn");
     const mobileDialog = document.getElementById("mobile-toc-dialog");
     const mobilePanel = document.getElementById("mobile-toc-panel");
@@ -264,7 +280,7 @@ const filteredHeadings = (headings ?? []).filter(
       mobileClose.onclick = closeMobileDialog;
     }
     if (mobileDialog) {
-      mobileDialog.onclick = (e) => {
+      mobileDialog.onclick = e => {
         if (e.target === mobileDialog) closeMobileDialog();
       };
     }
@@ -289,7 +305,20 @@ const filteredHeadings = (headings ?? []).filter(
       }
     }
 
+    window.__tocCleanup?.();
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.__tocCleanup = () => {
+      window.removeEventListener("scroll", onScroll);
+    };
+
+    if (!window.__tocSwapBound) {
+      window.__tocSwapBound = true;
+      document.addEventListener("astro:before-swap", () => {
+        window.__tocCleanup?.();
+        window.__tocCleanup = null;
+      });
+    }
+
     // Initial evaluation
     updateActiveHeading();
     updateMobileTrigger();
