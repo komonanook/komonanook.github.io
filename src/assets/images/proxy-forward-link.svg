@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 410" width="880" height="410" fill="none">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#52525b" />
+    </marker>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#18181b" />
+    </marker>
+    <style>
+      .sans { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="879" height="409" rx="12" fill="#ffffff" stroke="#e4e4e7" />
+
+  <!-- Header -->
+  <text x="28" y="34" class="sans" font-size="15" font-weight="700" fill="#18181b">单节点代理转发基本链路</text>
+  <text x="852" y="34" text-anchor="end" class="mono" font-size="11" fill="#71717a">HTTPS · example.com:443</text>
+  <line x1="28" y1="48" x2="852" y2="48" stroke="#f4f4f5" stroke-width="1.5" />
+
+  <!-- Left Zone: Local Machine -->
+  <rect x="28" y="68" width="368" height="318" rx="12" fill="#fafafa" stroke="#a1a1aa" stroke-width="1.3" stroke-dasharray="5 4" />
+  <rect x="44" y="58" width="110" height="20" rx="4" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="54" y="71.5" class="sans" font-size="10.5" font-weight="600" fill="#52525b">用户本机 · Local</text>
+
+  <!-- Step 1: Browser -->
+  <rect x="52" y="92" width="320" height="46" rx="8" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.3" />
+  <text x="68" y="112" class="sans" font-size="12.5" font-weight="600" fill="#18181b">1. 浏览器发起请求</text>
+  <text x="68" y="128" class="mono" font-size="10.5" fill="#71717a">target: example.com:443</text>
+
+  <line x1="212" y1="138" x2="212" y2="162" stroke="#52525b" stroke-width="1.4" marker-end="url(#arrow)" />
+  <text x="224" y="154" class="sans" font-size="10" fill="#71717a">系统代理 / TUN</text>
+
+  <!-- Step 2: Inbound -->
+  <rect x="52" y="164" width="320" height="46" rx="8" fill="#ffffff" stroke="#27272a" stroke-width="1.4" />
+  <text x="68" y="184" class="sans" font-size="12.5" font-weight="600" fill="#18181b">2. 本地代理入口（inbound）</text>
+  <text x="68" y="200" class="sans" font-size="10.5" fill="#52525b">监听端口 / TUN 接收流量并识别目标地址</text>
+
+  <line x1="212" y1="210" x2="212" y2="234" stroke="#52525b" stroke-width="1.4" marker-end="url(#arrow)" />
+  <text x="224" y="226" class="sans" font-size="10" fill="#71717a">按顺序匹配</text>
+
+  <!-- Step 3: Route Rules -->
+  <rect x="52" y="236" width="320" height="46" rx="8" fill="#f4f4f5" stroke="#18181b" stroke-width="1.4" />
+  <text x="68" y="256" class="sans" font-size="12.5" font-weight="600" fill="#18181b">3. 路由规则（rules）</text>
+  <text x="68" y="272" class="mono" font-size="10.2" fill="#52525b">DOMAIN-SUFFIX, example.com → PROXY</text>
+
+  <line x1="212" y1="282" x2="212" y2="306" stroke="#52525b" stroke-width="1.4" marker-end="url(#arrow)" />
+  <text x="224" y="298" class="sans" font-size="10" fill="#71717a">策略选出具体节点</text>
+
+  <!-- Step 4: Outbound -->
+  <rect x="52" y="308" width="320" height="54" rx="8" fill="#18181b" />
+  <text x="68" y="330" class="sans" font-size="12.5" font-weight="700" fill="#ffffff">4. 代理组 → 节点出口（outbound）</text>
+  <text x="68" y="348" class="mono" font-size="10.5" fill="#a1a1aa">PROXY → VLESS / SOCKS5 节点</text>
+
+  <!-- Right Zone: Remote / Internet -->
+  <rect x="498" y="68" width="354" height="318" rx="12" fill="#fafafa" stroke="#a1a1aa" stroke-width="1.3" stroke-dasharray="5 4" />
+  <rect x="514" y="58" width="136" height="20" rx="4" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="524" y="71.5" class="sans" font-size="10.5" font-weight="600" fill="#52525b">远端 / 互联网 · Remote</text>
+
+  <!-- Remote Proxy Server -->
+  <rect x="526" y="138" width="298" height="72" rx="8" fill="#ffffff" stroke="#18181b" stroke-width="1.5" />
+  <text x="542" y="162" class="sans" font-size="13" font-weight="700" fill="#18181b">5. 远端代理服务器</text>
+  <text x="542" y="180" class="sans" font-size="10.8" fill="#52525b">解包代理协议，代替客户端建立连接</text>
+  <text x="542" y="197" class="mono" font-size="10.2" fill="#71717a">dial example.com:443</text>
+
+  <line x1="675" y1="210" x2="675" y2="262" stroke="#18181b" stroke-width="1.5" marker-end="url(#arrow-dark)" />
+  <text x="688" y="241" class="sans" font-size="10.5" fill="#52525b">直接发起目标连接</text>
+
+  <!-- Target Website -->
+  <rect x="526" y="264" width="298" height="66" rx="8" fill="#f4f4f5" stroke="#27272a" stroke-width="1.3" />
+  <text x="542" y="287" class="sans" font-size="13" font-weight="700" fill="#18181b">6. 目标网站（example.com）</text>
+  <text x="542" y="305" class="sans" font-size="10.8" fill="#52525b">看到的来源 IP = 代理服务器出口 IP</text>
+  <text x="542" y="320" class="sans" font-size="10" fill="#71717a">响应数据沿原代理连接逐跳返回浏览器</text>
+
+  <!-- Orthogonal Cross-Zone Connector (ZERO overlap) -->
+  <path d="M 372 335 H 446 V 174 H 523" stroke="#18181b" stroke-width="1.6" fill="none" marker-end="url(#arrow-dark)" />
+  <rect x="404" y="241" width="84" height="32" rx="5" fill="#ffffff" stroke="#e4e4e7" />
+  <text x="446" y="255" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#18181b">经代理协议</text>
+  <text x="446" y="268" text-anchor="middle" class="sans" font-size="9.5" fill="#71717a">加密转发</text>
+</svg>

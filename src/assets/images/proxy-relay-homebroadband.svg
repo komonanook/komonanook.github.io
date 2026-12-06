@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 390" width="880" height="390" fill="none">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#52525b" />
+    </marker>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#18181b" />
+    </marker>
+    <style>
+      .sans { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="879" height="389" rx="12" fill="#ffffff" stroke="#e4e4e7" />
+
+  <!-- Header -->
+  <text x="28" y="34" class="sans" font-size="15" font-weight="700" fill="#18181b">中转家宽两跳链路：本地出口① ≠ 最终出口②</text>
+  <text x="852" y="34" text-anchor="end" class="mono" font-size="11" fill="#71717a">dialer-proxy / detour / 服务端中转</text>
+  <line x1="28" y1="48" x2="852" y2="48" stroke="#f4f4f5" stroke-width="1.5" />
+
+  <!-- Left Zone: Local Machine -->
+  <rect x="28" y="68" width="290" height="272" rx="12" fill="#fafafa" stroke="#a1a1aa" stroke-width="1.3" stroke-dasharray="5 4" />
+  <rect x="44" y="58" width="110" height="20" rx="4" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="54" y="71.5" class="sans" font-size="10.5" font-weight="600" fill="#52525b">用户本机 · Local</text>
+
+  <rect x="48" y="96" width="250" height="48" rx="8" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.3" />
+  <text x="64" y="117" class="sans" font-size="12" font-weight="600" fill="#18181b">本地设备（浏览器）</text>
+  <text x="64" y="133" class="mono" font-size="10.2" fill="#71717a">请求 example.com:443</text>
+
+  <line x1="173" y1="144" x2="173" y2="172" stroke="#52525b" stroke-width="1.4" marker-end="url(#arrow)" />
+  <text x="184" y="162" class="sans" font-size="10" fill="#71717a">交给本地代理</text>
+
+  <rect x="48" y="174" width="250" height="48" rx="8" fill="#ffffff" stroke="#27272a" stroke-width="1.3" />
+  <text x="64" y="195" class="sans" font-size="12" font-weight="600" fill="#18181b">本地客户端入口（inbound）</text>
+  <text x="64" y="211" class="sans" font-size="10.2" fill="#52525b">接收流量并识别目标地址</text>
+
+  <line x1="173" y1="222" x2="173" y2="250" stroke="#52525b" stroke-width="1.4" marker-end="url(#arrow)" />
+  <text x="184" y="240" class="sans" font-size="10" fill="#71717a">匹配路由规则</text>
+
+  <rect x="48" y="252" width="250" height="64" rx="8" fill="#f4f4f5" stroke="#18181b" stroke-width="1.5" />
+  <text x="64" y="274" class="sans" font-size="12" font-weight="700" fill="#18181b">路由规则 &amp; 出口选择</text>
+  <text x="64" y="291" class="sans" font-size="10.2" fill="#52525b">决定先发给下一跳（中转节点）</text>
+  <text x="64" y="306" class="mono" font-size="9.8" fill="#71717a">dialer-proxy / detour</text>
+
+  <!-- Right Zone: Remote / Relay Network -->
+  <rect x="412" y="68" width="440" height="272" rx="12" fill="#fafafa" stroke="#a1a1aa" stroke-width="1.3" stroke-dasharray="5 4" />
+  <rect x="428" y="58" width="166" height="20" rx="4" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="438" y="71.5" class="sans" font-size="10.5" font-weight="600" fill="#52525b">远端 / 中转网络 · Remote</text>
+
+  <!-- Relay Node (Hop 1) -->
+  <rect x="436" y="96" width="228" height="72" rx="8" fill="#ffffff" stroke="#27272a" stroke-width="1.5" />
+  <rect x="594" y="106" width="58" height="18" rx="4" fill="#f4f4f5" stroke="#d4d4d8" />
+  <text x="623" y="118.5" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#27272a">出口 ①</text>
+  <text x="452" y="120" class="sans" font-size="12.5" font-weight="700" fill="#18181b">中转节点</text>
+  <text x="452" y="139" class="sans" font-size="10.5" fill="#52525b">本地客户端连接的下一跳</text>
+  <text x="452" y="155" class="sans" font-size="10" fill="#71717a">收到流量后继续转发，不直接落地</text>
+
+  <line x1="550" y1="168" x2="550" y2="232" stroke="#18181b" stroke-width="1.5" marker-end="url(#arrow-dark)" />
+  <text x="562" y="205" class="sans" font-size="10.2" fill="#52525b">转发到下一跳</text>
+
+  <!-- Home Broadband Exit (Final Hop 2) -->
+  <rect x="436" y="234" width="204" height="82" rx="8" fill="#18181b" />
+  <rect x="560" y="244" width="68" height="18" rx="4" fill="#27272a" />
+  <text x="594" y="256.5" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#ffffff">最终出口 ②</text>
+  <text x="452" y="258" class="sans" font-size="12.5" font-weight="700" fill="#ffffff">家宽出口</text>
+  <text x="452" y="278" class="sans" font-size="10.5" fill="#d4d4d8">实际向目标发起连接</text>
+  <text x="452" y="296" class="mono" font-size="9.8" fill="#a1a1aa">IP = 家宽公网地址</text>
+
+  <!-- Arrow from Home Broadband to Target -->
+  <line x1="640" y1="275" x2="684" y2="275" stroke="#18181b" stroke-width="1.6" marker-end="url(#arrow-dark)" />
+
+  <!-- Target Website -->
+  <rect x="687" y="234" width="145" height="82" rx="8" fill="#ffffff" stroke="#27272a" stroke-width="1.4" />
+  <text x="701" y="258" class="sans" font-size="12" font-weight="700" fill="#18181b">目标网站</text>
+  <text x="701" y="276" class="mono" font-size="10.2" fill="#52525b">example.com</text>
+  <text x="701" y="294" class="sans" font-size="9.8" fill="#71717a">来源 IP 为家宽</text>
+  <text x="701" y="307" class="sans" font-size="9.8" fill="#71717a">而非中转节点</text>
+
+  <!-- Orthogonal Cross-Zone Connector (ZERO overlap) -->
+  <path d="M 298 284 H 366 V 132 H 433" stroke="#18181b" stroke-width="1.6" fill="none" marker-end="url(#arrow-dark)" />
+  <rect x="322" y="192" width="88" height="32" rx="5" fill="#ffffff" stroke="#e4e4e7" />
+  <text x="366" y="206" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#18181b">出口① 连接</text>
+  <text x="366" y="219" text-anchor="middle" class="sans" font-size="9.5" fill="#71717a">进入中转节点</text>
+
+  <!-- Bottom Legend Note -->
+  <text x="440" y="368" text-anchor="middle" class="sans" font-size="11" fill="#52525b">两个“出口”的区别：① 本地规则选中的下一跳（中转节点） · ② 实际连接目标网站的一端（家宽出口）</text>
+</svg>
