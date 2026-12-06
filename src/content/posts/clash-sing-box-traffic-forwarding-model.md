@@ -1,7 +1,11 @@
 ---
-pubDatetime: 2026-10-19 15:31:13
-modDatetime: 2026-10-27 18:38:39
+author: komo
+pubDatetime: 2026-10-19T15:31:13+08:00
+modDatetime: 2026-10-27T18:38:39+08:00
 draft: false
+tags:
+  - network
+  - proxy
 title: 从流量入口到最终出口：逐跳理解 Clash 与 sing-box 的转发模型
 description: 看懂 Clash 与 sing-box 的流量走向：请求从哪个入口进入、规则选中了谁、以及客户端选中的节点是否就是最终出口。
 ---

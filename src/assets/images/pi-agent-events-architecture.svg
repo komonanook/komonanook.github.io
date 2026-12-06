@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 430" width="920" height="430" fill="none">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#52525b" />
+    </marker>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#18181b" />
+    </marker>
+    <style>
+      .sans { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- Outer card background -->
+  <rect x="0.5" y="0.5" width="919" height="429" rx="12" fill="#ffffff" stroke="#e4e4e7" />
+
+  <!-- Header -->
+  <text x="28" y="34" class="sans" font-size="15" font-weight="700" fill="#18181b">pi · 四层事件嵌套模型与多宿主消费链路</text>
+  <text x="892" y="34" text-anchor="end" class="mono" font-size="11.5" fill="#71717a">packages/agent/src/types.ts</text>
+  <line x1="28" y1="48" x2="892" y2="48" stroke="#f4f4f5" stroke-width="1.5" />
+
+  <!-- ==================== LEFT: 4-LAYER NESTED EVENTS ==================== -->
+  <!-- Layer 1: Agent Scope -->
+  <rect x="28" y="68" width="526" height="336" rx="12" fill="#fafafa" stroke="#a1a1aa" stroke-width="1.3" stroke-dasharray="5 4" />
+  <rect x="42" y="58" width="222" height="20" rx="4" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="52" y="71.5" class="mono" font-size="10.5" font-weight="600" fill="#27272a">Agent 层 · agent_start … agent_end</text>
+
+  <!-- Layer 2: Turn Scope -->
+  <rect x="48" y="96" width="486" height="278" rx="10" fill="#ffffff" stroke="#18181b" stroke-width="1.4" />
+  <rect x="62" y="86" width="210" height="20" rx="4" fill="#18181b" />
+  <text x="72" y="99.5" class="mono" font-size="10.5" font-weight="600" fill="#ffffff">Turn 层 · turn_start … turn_end</text>
+
+  <!-- Step 1: User Prompt Message -->
+  <rect x="68" y="120" width="446" height="42" rx="7" fill="#fafafa" stroke="#d4d4d8" />
+  <text x="82" y="138" class="mono" font-size="11" font-weight="600" fill="#18181b">message_start → message_end</text>
+  <text x="500" y="138" text-anchor="end" class="sans" font-size="10.5" fill="#52525b">user prompt（无 update）</text>
+  <text x="82" y="153" class="sans" font-size="10" fill="#71717a">用户输入一步到位提交进对话历史</text>
+
+  <line x1="291" y1="162" x2="291" y2="176" stroke="#71717a" stroke-width="1.3" marker-end="url(#arrow)" />
+
+  <!-- Step 2: Assistant Streaming Message -->
+  <rect x="68" y="178" width="446" height="52" rx="7" fill="#f4f4f5" stroke="#18181b" stroke-width="1.5" />
+  <text x="82" y="197" class="mono" font-size="11" font-weight="700" fill="#18181b">message_start → message_update × N → message_end</text>
+  <text x="82" y="213" class="sans" font-size="10.2" fill="#52525b">仅 assistant 具备流式更新 · 附带原始 assistantMessageEvent</text>
+  <text x="500" y="224" text-anchor="end" class="mono" font-size="9.5" fill="#71717a">text_delta / thinking_delta</text>
+
+  <line x1="291" y1="230" x2="291" y2="244" stroke="#71717a" stroke-width="1.3" marker-end="url(#arrow)" />
+
+  <!-- Step 3: Tool Execution Layer -->
+  <rect x="68" y="246" width="446" height="52" rx="7" fill="#ffffff" stroke="#27272a" stroke-width="1.3" />
+  <text x="82" y="265" class="mono" font-size="10.8" font-weight="700" fill="#18181b">tool_execution_start → update × N → tool_execution_end</text>
+  <text x="82" y="281" class="sans" font-size="10.2" fill="#52525b">update 可选（工具调 onUpdate 才有）· acceptingUpdates 防迟到乱序</text>
+  <text x="500" y="292" text-anchor="end" class="sans" font-size="9.5" fill="#71717a">并行时按完成顺序触发 end</text>
+
+  <line x1="291" y1="298" x2="291" y2="312" stroke="#71717a" stroke-width="1.3" marker-end="url(#arrow)" />
+
+  <!-- Step 4: Tool Result enters Message Layer -->
+  <rect x="68" y="314" width="446" height="44" rx="7" fill="#fafafa" stroke="#d4d4d8" stroke-dasharray="4 3" />
+  <text x="82" y="332" class="mono" font-size="11" font-weight="600" fill="#18181b">message_start → message_end</text>
+  <text x="500" y="332" text-anchor="end" class="sans" font-size="10.5" font-weight="600" fill="#27272a">toolResult 汇入消息层</text>
+  <text x="82" y="348" class="sans" font-size="10" fill="#71717a">并行执行后仍按 assistant 原始调用顺序补发，保证历史有序</text>
+
+  <!-- Outer bottom note -->
+  <text x="291" y="393" text-anchor="middle" class="sans" font-size="10" fill="#71717a">多轮循环重复 Turn 层，直到满足终止条件后发出 agent_end</text>
+
+  <!-- ==================== CENTER ARROW (Emits into processEvents) ==================== -->
+  <line x1="554" y1="110" x2="609" y2="110" stroke="#18181b" stroke-width="1.6" marker-end="url(#arrow-dark)" />
+  <rect x="559" y="91" width="46" height="15" rx="3" fill="#ffffff" />
+  <text x="582" y="102" text-anchor="middle" class="mono" font-size="9.8" font-weight="600" fill="#18181b">emit()</text>
+
+  <!-- ==================== RIGHT: HOST CONSUMERS ==================== -->
+  <!-- processEvents Barrier Box -->
+  <rect x="612" y="68" width="280" height="84" rx="10" fill="#18181b" />
+  <text x="626" y="90" class="mono" font-size="11.5" font-weight="700" fill="#ffffff">processEvents() · Barrier 分发</text>
+  <text x="626" y="109" class="sans" font-size="10.5" fill="#d4d4d8">1. 先折叠内部 _state（Reducer）</text>
+  <text x="626" y="126" class="sans" font-size="10.5" fill="#d4d4d8">2. 串行 await 每个 listener，保证有序</text>
+  <text x="626" y="142" class="sans" font-size="9.8" fill="#a1a1aa">慢 I/O 需在 listener 外异步化</text>
+
+  <!-- Connector down from processEvents to 3 Hosts -->
+  <line x1="752" y1="152" x2="752" y2="176" stroke="#18181b" stroke-width="1.4" marker-end="url(#arrow-dark)" />
+
+  <!-- Host Consumers Frame -->
+  <rect x="612" y="178" width="280" height="170" rx="10" fill="#fafafa" stroke="#d4d4d8" />
+  <text x="626" y="198" class="sans" font-size="11" font-weight="700" fill="#52525b">一套事件，多种宿主呈现</text>
+
+  <rect x="626" y="208" width="252" height="36" rx="6" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="638" y="224" class="sans" font-size="11" font-weight="600" fill="#18181b">终端 REPL</text>
+  <text x="638" y="238" class="sans" font-size="9.8" fill="#71717a">逐字打字机输出 · 工具运行计时器</text>
+
+  <rect x="626" y="252" width="252" height="36" rx="6" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="638" y="268" class="sans" font-size="11" font-weight="600" fill="#18181b">Web UI</text>
+  <text x="638" y="282" class="sans" font-size="9.8" fill="#71717a">思考过程折叠气泡 · 工具进度卡片</text>
+
+  <rect x="626" y="296" width="252" height="36" rx="6" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="638" y="312" class="sans" font-size="11" font-weight="600" fill="#18181b">日志 / 轨迹收集器</text>
+  <text x="638" y="326" class="sans" font-size="9.8" fill="#71717a">入队异步落盘，避免阻塞事件流</text>
+
+  <!-- Idle Boundary Box -->
+  <line x1="752" y1="348" x2="752" y2="366" stroke="#71717a" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#arrow)" />
+  <rect x="612" y="368" width="280" height="36" rx="8" fill="#f4f4f5" stroke="#a1a1aa" stroke-dasharray="4 3" />
+  <text x="752" y="390" text-anchor="middle" class="mono" font-size="10.2" fill="#27272a">agent_end 全结算后 → waitForIdle() 释放</text>
+</svg>

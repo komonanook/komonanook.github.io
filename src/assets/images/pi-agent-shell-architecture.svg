@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 510" width="920" height="510" fill="none">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#52525b" />
+    </marker>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#18181b" />
+    </marker>
+    <style>
+      .sans { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- Outer card background -->
+  <rect x="0.5" y="0.5" width="919" height="509" rx="12" fill="#ffffff" stroke="#e4e4e7" />
+
+  <!-- Header -->
+  <text x="28" y="34" class="sans" font-size="15" font-weight="700" fill="#18181b">pi · Agent 有状态外壳（Core-Shell）与事件流架构</text>
+  <text x="892" y="34" text-anchor="end" class="mono" font-size="11.5" fill="#71717a">packages/agent/src/agent.ts</text>
+  <line x1="28" y1="48" x2="892" y2="48" stroke="#f4f4f5" stroke-width="1.5" />
+
+  <!-- ==================== TOP EXTERNAL ACTORS ==================== -->
+  <!-- User / Caller -->
+  <rect x="48" y="62" width="268" height="34" rx="17" fill="#f4f4f5" stroke="#d4d4d8" />
+  <text x="182" y="83" text-anchor="middle" class="mono" font-size="11" fill="#18181b">prompt() · steer() · followUp() · abort()</text>
+
+  <!-- UI / Subscribers -->
+  <rect x="646" y="62" width="226" height="34" rx="17" fill="#f4f4f5" stroke="#d4d4d8" />
+  <text x="759" y="83" text-anchor="middle" class="sans" font-size="11.5" font-weight="600" fill="#18181b">UI / 外部订阅者 (subscribe)</text>
+
+  <!-- ==================== MIDDLE: AGENT STATEFUL SHELL ==================== -->
+  <rect x="28" y="122" width="864" height="232" rx="12" fill="#ffffff" stroke="#18181b" stroke-width="1.5" />
+  <rect x="322" y="112" width="226" height="20" rx="4" fill="#18181b" />
+  <text x="332" y="125.5" class="mono" font-size="10.5" font-weight="600" fill="#ffffff">Agent · 有状态 Session 外壳</text>
+
+  <!-- Left Column: Lifecycle & Dual Queues -->
+  <!-- Arrow from Caller to Lifecycle -->
+  <line x1="120" y1="96" x2="120" y2="147" stroke="#18181b" stroke-width="1.4" marker-end="url(#arrow-dark)" />
+  <!-- Arrow from Caller to Queues -->
+  <path d="M 278 96 V 262 H 263" stroke="#52525b" stroke-width="1.3" stroke-dasharray="4 3" fill="none" marker-end="url(#arrow)" />
+
+  <rect x="48" y="150" width="212" height="58" rx="8" fill="#fafafa" stroke="#27272a" stroke-width="1.3" />
+  <text x="62" y="170" class="mono" font-size="11.5" font-weight="700" fill="#18181b">runWithLifecycle()</text>
+  <text x="62" y="186" class="sans" font-size="10.5" fill="#52525b">单实例排他锁 activeRun</text>
+  <text x="62" y="200" class="sans" font-size="10.5" fill="#71717a">AbortController · try/catch 兜底</text>
+
+  <rect x="48" y="224" width="212" height="112" rx="8" fill="#ffffff" stroke="#a1a1aa" stroke-width="1.3" stroke-dasharray="4 3" />
+  <text x="62" y="243" class="sans" font-size="11.5" font-weight="700" fill="#18181b">双队列缓冲池</text>
+  <rect x="60" y="253" width="188" height="32" rx="6" fill="#f4f4f5" stroke="#d4d4d8" />
+  <text x="70" y="268" class="mono" font-size="10.5" font-weight="600" fill="#18181b">SteeringQueue</text>
+  <text x="238" y="268" text-anchor="end" class="sans" font-size="9.5" fill="#52525b">高优插话</text>
+  <text x="70" y="280" class="sans" font-size="9.5" fill="#71717a">每轮 Turn 结束立刻拉取</text>
+
+  <rect x="60" y="293" width="188" height="32" rx="6" fill="#fafafa" stroke="#d4d4d8" />
+  <text x="70" y="308" class="mono" font-size="10.5" font-weight="600" fill="#18181b">FollowUpQueue</text>
+  <text x="238" y="308" text-anchor="end" class="sans" font-size="9.5" fill="#52525b">追加待办</text>
+  <text x="70" y="320" class="sans" font-size="9.5" fill="#71717a">内层准备停机时才唤醒</text>
+
+  <!-- Center Column: MutableAgentState & Snapshot -->
+  <rect x="312" y="150" width="246" height="90" rx="8" fill="#f4f4f5" stroke="#18181b" stroke-width="1.5" />
+  <text x="326" y="170" class="mono" font-size="11.5" font-weight="700" fill="#18181b">MutableAgentState (_state)</text>
+  <text x="326" y="188" class="mono" font-size="10.2" fill="#27272a">messages[]</text>
+  <text x="404" y="188" class="sans" font-size="10.2" fill="#52525b">持久历史 (含 systemPrompt)</text>
+  <text x="326" y="206" class="mono" font-size="10.2" fill="#52525b">streamingMessage · isStreaming</text>
+  <text x="326" y="224" class="mono" font-size="10.2" fill="#71717a">pendingToolCalls: Set&lt;string&gt;</text>
+
+  <!-- Arrow from _state to createContextSnapshot -->
+  <line x1="435" y1="240" x2="435" y2="268" stroke="#18181b" stroke-width="1.4" marker-end="url(#arrow-dark)" />
+  <text x="444" y="258" class="mono" font-size="9.8" fill="#71717a">.slice()</text>
+
+  <rect x="312" y="270" width="246" height="66" rx="8" fill="#ffffff" stroke="#27272a" stroke-width="1.3" />
+  <text x="326" y="290" class="mono" font-size="11.5" font-weight="700" fill="#18181b">createContextSnapshot()</text>
+  <text x="326" y="308" class="sans" font-size="10.5" fill="#52525b">浅拷贝数组外壳 · 历史对象只读共享</text>
+  <text x="326" y="324" class="sans" font-size="10" fill="#71717a">隔离底层 push / 替换，免深拷贝开销</text>
+
+  <!-- Right Column: processEvents Reducer & handleRunFailure -->
+  <rect x="614" y="150" width="258" height="90" rx="8" fill="#18181b" />
+  <text x="628" y="170" class="mono" font-size="11.5" font-weight="700" fill="#ffffff">processEvents() · 状态 Reducer</text>
+  <text x="628" y="189" class="mono" font-size="10" fill="#d4d4d8">message_update</text>
+  <text x="724" y="189" class="sans" font-size="10" fill="#a1a1aa">→ 仅更新瞬态展示</text>
+  <text x="628" y="207" class="mono" font-size="10" fill="#ffffff">message_end</text>
+  <text x="708" y="207" class="sans" font-size="10" fill="#e4e4e7">→ Commit 进 _state</text>
+  <text x="628" y="225" class="sans" font-size="10" fill="#a1a1aa">顺序广播给外部 listeners</text>
+
+  <!-- Commit arrow: processEvents -> _state -->
+  <line x1="614" y1="195" x2="561" y2="195" stroke="#18181b" stroke-width="1.5" marker-end="url(#arrow-dark)" />
+  <rect x="564" y="176" width="46" height="15" rx="3" fill="#ffffff" />
+  <text x="587" y="187" text-anchor="middle" class="mono" font-size="9.5" font-weight="600" fill="#18181b">Commit</text>
+
+  <!-- Broadcast arrow: processEvents -> UI -->
+  <line x1="759" y1="150" x2="759" y2="99" stroke="#18181b" stroke-width="1.4" marker-end="url(#arrow-dark)" />
+  <text x="768" y="114" class="sans" font-size="9.8" fill="#52525b">广播事件</text>
+
+  <!-- handleRunFailure box (leaves right channel x=840 clear for emit arrow) -->
+  <rect x="614" y="270" width="194" height="66" rx="8" fill="#fafafa" stroke="#a1a1aa" stroke-width="1.3" stroke-dasharray="4 3" />
+  <text x="626" y="290" class="mono" font-size="11" font-weight="700" fill="#18181b">handleRunFailure()</text>
+  <text x="626" y="307" class="sans" font-size="10" fill="#52525b">捕获 await 异常后</text>
+  <text x="626" y="322" class="sans" font-size="10" fill="#71717a">合成完整终结事件链</text>
+
+  <!-- Arrow: handleRunFailure -> processEvents -->
+  <line x1="711" y1="270" x2="711" y2="243" stroke="#71717a" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#arrow)" />
+  <text x="718" y="260" class="sans" font-size="9.5" fill="#71717a">异常补发</text>
+
+  <!-- ==================== BOTTOM: STATELESS AGENT-LOOP CORE ==================== -->
+  <rect x="28" y="394" width="864" height="92" rx="12" fill="#fafafa" stroke="#a1a1aa" stroke-width="1.4" stroke-dasharray="5 4" />
+  <rect x="476" y="384" width="322" height="20" rx="4" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="486" y="397.5" class="mono" font-size="10.5" font-weight="600" fill="#52525b">runAgentLoop / runAgentLoopContinue · 无状态内核</text>
+
+  <!-- 3 internal stages inside bottom core -->
+  <rect x="48" y="418" width="212" height="50" rx="7" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="62" y="438" class="sans" font-size="11.5" font-weight="600" fill="#18181b">拉取外部队列钩子</text>
+  <text x="62" y="454" class="mono" font-size="9.8" fill="#71717a">getSteering / getFollowUp</text>
+
+  <rect x="312" y="418" width="246" height="50" rx="7" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="326" y="438" class="sans" font-size="11.5" font-weight="600" fill="#18181b">双层循环推进 &amp; 原地改快照</text>
+  <text x="326" y="454" class="mono" font-size="9.8" fill="#71717a">snapshot.messages.push / replace</text>
+
+  <rect x="614" y="418" width="258" height="50" rx="7" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="628" y="438" class="sans" font-size="11.5" font-weight="600" fill="#18181b">通过 emit 回调抛出事件流</text>
+  <text x="628" y="454" class="mono" font-size="9.8" fill="#71717a">await emit(event) → processEvents</text>
+
+  <line x1="260" y1="443" x2="309" y2="443" stroke="#a1a1aa" stroke-width="1.3" marker-end="url(#arrow)" />
+  <line x1="558" y1="443" x2="611" y2="443" stroke="#a1a1aa" stroke-width="1.3" marker-end="url(#arrow)" />
+
+  <!-- ==================== VERTICAL BOUNDARY ARROWS (CORE <-> SHELL) ==================== -->
+  <!-- Queues -> Core (Left) -->
+  <line x1="154" y1="336" x2="154" y2="415" stroke="#52525b" stroke-width="1.4" marker-end="url(#arrow)" />
+  <rect x="160" y="361" width="90" height="16" rx="3" fill="#ffffff" />
+  <text x="164" y="373" class="sans" font-size="9.8" fill="#52525b">按策略 drain()</text>
+
+  <!-- Snapshot -> Core (Center) -->
+  <line x1="435" y1="336" x2="435" y2="415" stroke="#18181b" stroke-width="1.5" marker-end="url(#arrow-dark)" />
+  <rect x="442" y="361" width="112" height="16" rx="3" fill="#ffffff" />
+  <text x="446" y="373" class="sans" font-size="9.8" fill="#18181b">await 传入快照副本</text>
+
+  <!-- Core -> processEvents (Right dedicated clear channel x=840) -->
+  <line x1="840" y1="418" x2="840" y2="243" stroke="#18181b" stroke-width="1.5" marker-end="url(#arrow-dark)" />
+  <rect x="815" y="361" width="70" height="16" rx="3" fill="#ffffff" />
+  <text x="850" y="373" text-anchor="middle" class="mono" font-size="9.8" font-weight="600" fill="#18181b">emit(event)</text>
+</svg>

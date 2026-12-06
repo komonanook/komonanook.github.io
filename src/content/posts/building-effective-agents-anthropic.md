@@ -7,13 +7,13 @@ featured: false
 draft: false
 tags:
   - agent-engineer
-description: 考古A社24年提出的 agentic system
+description: 拆解 Anthropic 的 Building Effective Agents：区分 Workflow 与 Agent，梳理常见编排模式与工程实践建议。
 ---
 
 ## Table of contents
 
 ## Intro
-Anthopic 这篇文章写的很清晰，在我的认知中，应该是最早的系统地说明了workflow 和 agent 区别，在后面学习了很多agent engineering 东西之后，再回头看这篇文章，知识的整体性更强了，
+Anthropic 这篇文章写的很清晰，在我的认知中，应该是最早的系统地说明了workflow 和 agent 区别，在后面学习了很多agent engineering 东西之后，再回头看这篇文章，知识的整体性更强了，
 感谢 Erik S. and Barry Zhang 两位作者。
 
 ## 智能体系统及其使用时机
@@ -24,7 +24,7 @@ Anthopic 这篇文章写的很清晰，在我的认知中，应该是最早的�
 
 各大LLM厂商都提供了自己的开发框架，比如 claude sdk ，openai sdk，这些sdk好处是通过简化通用的标准的底层能力实现，比如调用LLM、定义和解析工具，以及链式调用，使入门开发变得非常简单，但通常也会增加额外的抽象层，掩盖底层的提示和响应，使调试变得更困难。所以一些sdk的使用时常是不必要的。
 
-对于刚开始做agentic system的开发者，可以直接使用LLM API，Anthopic也提供了一些简单模式的案例[cookbook](https://platform.claude.com/cookbook/patterns-agents-basic-workflows)，几行代码就能实现，值得参考学习。
+对于刚开始做agentic system的开发者，可以直接使用LLM API，Anthropic也提供了一些简单模式的案例[cookbook](https://platform.claude.com/cookbook/patterns-agents-basic-workflows)，几行代码就能实现，值得参考学习。
 
 ## 构建block,workflow和agent
 
@@ -32,7 +32,7 @@ Anthopic 这篇文章写的很清晰，在我的认知中，应该是最早的�
 智能体系统的基座模块是增强后的LLM：具有检索信息、工具调用以及记忆管理的能力，它们能辅助LLM工作时生成所需的搜索查询、选择合适的工具，并决定保留哪些信息。
 
 ![Building Block Diagram](https://www.anthropic.com/_next/image?url=https%3A%2F%2Fwww-cdn.anthropic.com%2Fimages%2F4zrzovbb%2Fwebsite%2Fd3083d3f40bb2b6f477901cc9a240738d3dd1371-2401x1000.png&w=3840&q=75)
-所以，基座模块开发重点应该放到两个方面：对于特定需求和任务，对 retrieval、Tool 以及 Memory做定制化开发，适配需求去设计；其次得有清楚的文档和接口，LLM才能够理解外界给它哪些额外能力去使用。对于第二点，Anthopic打了自己的广告，介绍了MCP协议([Model Context Protocol](https://www.anthropic.com/news/model-context-protocol))，给第三方工具系统的开发调用制定了一个规范。
+所以，基座模块开发重点应该放到两个方面：对于特定需求和任务，对 retrieval、Tool 以及 Memory做定制化开发，适配需求去设计；其次得有清楚的文档和接口，LLM才能够理解外界给它哪些额外能力去使用。对于第二点，Anthropic打了自己的广告，介绍了MCP协议([Model Context Protocol](https://www.anthropic.com/news/model-context-protocol))，给第三方工具系统的开发调用制定了一个规范。
 
 但随着MCP工具系统的不断复杂，说明工具所需的提示词不断增大，消耗的上下文很多，后面逐渐被SKILL这种按需加载到上下文的模式取代。
 
@@ -138,7 +138,7 @@ Agent可以用于那些无法预测所需操作步骤数量、也无法通过代
 - 实际测一测模型是怎么用这些工具的：在测试环境里喂给它各种样例，看看会出什么错，再根据反馈反复打磨。
 - 用上“防错法”：直接调整工具的参数或实现方式，从根本上降低出错的概率。
 
-Anthopic在实际打造用于 SWE-bench 的智能体系统时，花在打磨工具上的时间，比优化整体提示词还要多。举个例子：我们发现，当模型不在目录里面时，用相对文件路径会出错。于是我们干脆改了工具的要求，强制必须使用绝对路径——然后模型就再也没在这个地方栽过跟头。
+Anthropic在实际打造用于 SWE-bench 的智能体系统时，花在打磨工具上的时间，比优化整体提示词还要多。举个例子：我们发现，当模型不在目录里面时，用相对文件路径会出错。于是我们干脆改了工具的要求，强制必须使用绝对路径——然后模型就再也没在这个地方栽过跟头。
 
 ## References
 https://www.anthropic.com/engineering/building-effective-agents
