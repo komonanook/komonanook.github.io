@@ -1,18 +1,18 @@
 ---
 author: komo
 pubDatetime: 2026-11-20T11:58:00+08:00
-modDatetime: 2026-12-06T17:26:00+08:00
+modDatetime: 2026-12-11T22:12:00+08:00
 title: "Agent Infra 01.2｜拆解 pi 的 Agent 外壳：多轮会话管理与快照隔离"
 featured: false
 draft: false
 tags:
   - agent-engineer
-description: 拆解 pi-agent 的有状态外壳：如果 agent-loop 是无状态执行内核，多轮对话的历史由谁持有？深入剖析 Agent 类的上下文快照隔离、双队列人机交互缓冲池、事件驱动的状态 Reducer 与异常兜底机制。
+description: 拆解 pi-agent 的有状态外壳：梳理会话 Transcript 到大模型请求体的三层消息流转，并沿着读写闭环、并发与双队列交互、异常收口完整剖析 Agent 类的工程设计。
 ---
 
 ## Table of contents
 
-## 写在前面：为什么光有 agent-loop 还不够？
+## 写在前面：无状态内核之外，还缺什么？
 
 > [!NOTE] 系列坐标（Agent Infra 01 · Agent Runtime）
 > 本文是 Agent Runtime 模块的第 2 篇（01.2），源码沿用 pi 的 [`edfe6b2` 快照](https://github.com/earendil-works/pi/tree/edfe6b2ef32283d31efc9e26db86fe48be19d3b2)。
@@ -20,28 +20,14 @@ description: 拆解 pi-agent 的有状态外壳：如果 agent-loop 是无状态
 > - 下一篇（01.3 · 事件与呈现）：[拆解 pi 的事件体系：如何把执行过程流式呈现给用户](/posts/pi-agent-streaming-and-interaction/)
 > - 延伸（02.1 · 上下文管理）：[拆解 pi 的上下文管理：长会话估算、压缩与重建](/posts/pi-context-management/)
 
-上一篇拆解了 `agent-loop.ts` 如何通过双层 `while` 推进单次任务并按四类终止条件退出。在运行期间，底层循环会不断原地更新本次执行的消息数组，包括流式中的 assistant 消息与工具返回结果。
+上一篇拆解了 `agent-loop.ts` 如何通过双层 `while` 推进单次任务。把核心循环抽成无状态函数能换来很好的可测试性与复用性，但一旦放进面向用户的多轮对话产品，内核刻意不做的四件事立刻会浮出水面：
 
-但把一个无状态循环放到真实的用户产品里，立刻会遇到几个绕不开的工程问题：
-- 跨轮对话的长期历史（Transcript）由谁持有？
-- 底层循环原地修改 `messages` 数组时，如何避免污染外层状态？
-- 模型和工具正在运行的过程中，用户中途插话或追加任务，消息暂存在哪、什么时候注入？
-- 同一个会话同时收到两次触发，如何防止状态竞态？
+1. **对话历史放哪**：上一轮聊完，下一轮还要接着聊。这些对话、工具结果以及中途改过的系统规则，得有一个稳定的容器存下来。
+2. **怎么防改脏历史**：`agent-loop` 跑起来后会直接往传入的 `messages` 里 `push` 结果、原地覆盖流式输出到一半的句子——如果直接把正式历史交出去，中途一旦取消或报错，半成品就会把历史弄脏。
+3. **正在跑的时候，用户又发消息怎么办**：同一个会话不能同时跑两个主任务；但模型和 Shell 命令动辄跑几十秒，用户中途插话（“刚才找错目录了”）或顺手交代下一个活，既不能丢，也不能直接把当前任务粗暴掐断。
+4. **跑一半崩了怎么收场**：网络断开、接口报错或钩子抛异常时，不能让界面一直卡在“正在生成中…”，必须明确收到结束信号并把锁放出来。
 
-这就是 [`packages/agent/src/agent.ts`](https://github.com/earendil-works/pi/blob/edfe6b2/packages/agent/src/agent.ts) 中 `Agent` 类的全部职责：在无状态执行内核的外面，包一层**有状态的 Session 外壳**。
-
----
-
-## 为什么无状态内核需要套一层有状态外壳？
-
-在工程上，把核心循环抽成无状态函数能换来可测试性和可复用性；但面对多轮交互的真实会话，系统还需要承担四项内核刻意不做的职责：
-
-1. **会话历史持有（Session Continuity）**：用户不是发一条指令就结束，而是连续多轮交互。每一轮产出的消息都需要一个稳定的宿主沉淀为长期历史。
-2. **入参突变隔离（Snapshot Guard）**：`agent-loop` 内部会原地 `push` 工具结果并替换末尾的流式消息。外层在驱动循环前必须隔离自己的状态数组，避免运行中的半成品直接污染已提交的历史。
-3. **异步输入缓冲（Message Buffering）**：大模型推理或执行耗时 Shell 命令可能持续几十秒，期间用户随时可能插话纠偏（*“刚才那个文件先别删”*）或顺手安排下一步任务，这些输入不能丢，也不能粗暴打断正在跑的工具。
-4. **单会话并发互斥（Concurrency Lock）**：底层无状态函数支持多会话并行，但**同一个 Agent 实例（单个会话）内部**不能同时跑两个主提示词，否则共享的对话历史与流式状态机必然出现竞态。
-
-pi 用经典的 **Core-Shell（内核-外壳）** 分层把职责切干净：内核只管单次 ReAct 推进，外壳 `Agent` 类承接所有会话状态与交互控制。整体数据流如下：
+pi 用经典的 **Core-Shell（内核-外壳）** 分层把边界切干净：内核 `agent-loop.ts` 只管单次 ReAct 运转，外壳 [`packages/agent/src/agent.ts`](https://github.com/earendil-works/pi/blob/edfe6b2/packages/agent/src/agent.ts) 中的 `Agent` 类承接全部会话状态与交互控制。
 
 <figure style="text-align: center;">
 
@@ -51,15 +37,17 @@ pi 用经典的 **Core-Shell（内核-外壳）** 分层把职责切干净：内
 
 </figure>
 
+下面我们不按源码文件顺序平铺，而是沿着一条清晰的因果线拆解 `Agent` 类：**状态存什么 → 怎么安全交给内核并写回 → 运行中怎么管并发与插话 → 崩了怎么收口**。
+
 ---
 
-## 状态容器与快照隔离：`createContextSnapshot`
+## 状态存什么：`MutableAgentState` 与三层消息模型
 
 ### 1. 状态容器设计：`MutableAgentState`
 
 > 📍 **源码定位**：[`packages/agent/src/agent.ts#L71-L112`](https://github.com/earendil-works/pi/blob/edfe6b2/packages/agent/src/agent.ts#L71-L112)
 
-`Agent` 类内部维护了一个私有的核心状态对象 `this._state`，由工厂函数 `createMutableAgentState` 构建：
+`Agent` 内部通过工厂函数 `createMutableAgentState` 构建私有核心状态 `this._state`：
 
 ```typescript
 function createMutableAgentState(initialState?: AgentInitialState): MutableAgentState {
@@ -94,22 +82,74 @@ function createMutableAgentState(initialState?: AgentInitialState): MutableAgent
 }
 ```
 
-这里有三个值得注意的工程取舍：
+这段构造代码里藏着三个关键取舍：
 
-* **以 `messages` 作为系统提示词的单一事实来源（Single Source of Truth）**：  
-  把 `systemPrompt` 和 `messages` 分开存储容易在多轮更新或序列化时不同步。在 `edfe6b2` 中，`AgentContext` 本身不再保留独立的 `systemPrompt` 字段；`createMutableAgentState` 在初始化时通过 `createInitialSystemMessage` 将系统提示词与初始工具声明封装成首部 System 消息写入 `messages[0]`，外层的 `systemPrompt` 则作为 Getter 通过 `getCurrentSystemPrompt(messages)` 动态解析，与底层 `normalizeContext` 的 Transcript 模型完全一致。持久化时只需保存一份 `messages` 即可。
-* **赋值时的浅拷贝边界**：  
-  在给 `tools` 或 `messages` 赋值时，Setter 会执行 `.slice()` 浅拷贝，避免外部赋值后再继续改动自己持有的原数组时波及内部状态。（注意 `get messages()` 返回的仍是内部数组引用，外层通过私有字段封装与只读约定约束访问。）
+* **以 `messages` 作为会话事实的单一来源（Single Source of Truth）**：  
+  在 `edfe6b2` 中，`AgentContext` 不再保留独立的顶层 `systemPrompt` 字段。初始化时，`createInitialSystemMessage` 会把系统提示词与初始工具声明（`tools.map(toToolDeclaration)`，仅保留纯 JSON Schema，剥离本地 `execute` 函数）封装为首部 `SystemMessage` 写入 `messages[0]`；外层的 `systemPrompt` 则做成一个 Getter，通过 `getCurrentSystemPrompt(messages)` 顺序重放所有 `system` 消息，动态算出当前生效值。持久化时只需保存一份 `messages`。
+* **赋值时的浅拷贝防线**：  
+  外部给 `tools` 或 `messages` 赋值时，Setter 会执行 `.slice()` 浅拷贝，避免外部赋值后再修改原数组时波及内部状态。（注意 `get messages()` 返回的仍是内部数组引用，依靠私有字段封装与只读约定约束访问。）
 * **瞬态运行时标志与持久历史分离**：  
-  `isStreaming`、`streamingMessage`（流式输出中的半成品消息）和 `pendingToolCalls`（正在执行的工具 ID 集合）只服务于 UI 与状态查询，绝不混进给模型的对话历史。
+  `isStreaming`、`streamingMessage`（流式半成品）和 `pendingToolCalls`（在途工具 ID 集合）只服务于 UI 与运行时查询，绝不混入给模型的历史消息。
 
 ---
 
-### 2. 为什么只做浅拷贝就能兜住底层 Mutation？
+### 2. 概念辨析：什么是 Transcript？三层 `messages` 如何流转？
+
+看到上面 `messages[0]` 里同时放了 `systemPrompt` 和工具声明，很容易冒出两个直觉疑问：
+1. **文章里反复提到的 Transcript 到底是什么？**
+2. **把工具声明放进 `messages[0]`，最后发给 LLM 时不会和厂商 API 专门的 `tools` 字段冗余吗？**
+
+答案是**不会冗余**。在 pi 里，**Transcript（完整会话记录）** 指的是 `Agent._state.messages` 这份面向宿主与持久化的原始全量记录；它不是直接发给大模型的 HTTP 请求体。消息从外壳流向大模型服务端，实际要穿过三层转换——其中第 2 层就在 `01.1` 的 `streamAssistantResponse` 交棒给 `packages/ai` 时充当**中立的中间表示（IR）**：
+
+| 层次 | 代码位置 / 类型 | 里面装什么 | 面向谁 |
+| :--- | :--- | :--- | :--- |
+| **1. 会话 Transcript** | `Agent._state.messages`<br>（`AgentMessage[]`） | 完整会话记录：除对话外，还含 `SystemMessage`（带 `toolsAdded` / `toolsRemoved` 等变更记录）以及应用层自定义消息（UI 提示、压缩摘要、元数据） | **宿主 UI、持久化与回放**（单一事实来源） |
+| **2. 中间层 IR** | `streamAssistantResponse` →<br>`llmContext.messages`（`Message[]`） | 经 `transformContext`（裁剪/压缩）+ `convertToLlm`（过滤掉模型看不懂的 UI/自定义消息）+ `normalizeContext` 后的标准消息流 | **`pi-ai` 厂商无关抽象层**（解耦上层应用与下层各家模型） |
+| **3. 厂商 HTTP 请求体** | Provider 拆包后的 JSON Payload<br>（Anthropic / OpenAI 等） | 按厂商私有协议拆包：`SystemMessage` 文本抽去顶层 `system` / `instructions`，工具 Schema 抽去专门的 `tools` 字段，`messages` 里只剩纯对话与工具交互轮次 | **具体大模型服务端** |
+
+把同一轮对话穿过三层时的数据形态摆在一起，边界一眼就清楚了：
+
+```typescript
+// 1. 会话 Transcript（Agent._state.messages: AgentMessage[]）
+//    可混装 SystemMessage(含工具变更) + 对话 + 应用层自定义/UI消息
+[
+  { role: "system", content: "You are...", toolsAdded: [readSchema] },
+  { role: "user", content: "看下 package.json" },
+  { role: "custom", customType: "ui-notice", text: "已切换到只读模式" }, // 模型看不懂
+]
+
+// 2. 中间层 IR（streamAssistantResponse → llmContext.messages: Message[]）
+//    经 transformContext + convertToLlm + normalizeContext 洗掉应用噪音，厂商无关
+[
+  { role: "system", content: "You are...", toolsAdded: [readSchema] },
+  { role: "user", content: "看下 package.json" },
+]
+
+// 3. 厂商 HTTP 请求体（pi-ai Provider 拆包后，以 Anthropic API 为例）
+//    SystemMessage 被拆进顶层 system 和 tools，messages 只留纯对话轮次
+{
+  system: "You are...",
+  tools: [readSchema],
+  messages: [{ role: "user", content: "看下 package.json" }],
+}
+```
+
+这套三层分离同时解决了三个工程难题：
+* **发送零冗余**：发 HTTP 请求前，Provider 用 `getCurrentSystemPrompt(messages)` 和 `getCurrentTools(messages)` 把系统提示词和工具 Schema 拆回厂商专用字段，UI 扩展消息也已在第 1 → 2 层被 `convertToLlm` 洗掉。
+* **支持中途动态变更与精确回放**：如果会话跑到第 6 轮动态挂载了 MCP 工具或微调了某段规则，只需在 Transcript 里追加一条带 `sections`（按名称覆盖，传 `null` 即删除）或 `toolsAdded` / `toolsRemoved` 的增量 `SystemMessage`，无需把基础 Prompt 整份重写。`getCurrentSystemPrompt(messages)` 与 `getCurrentTools(messages)` 并非只取最后一条，而是从头顺序重放所有 `system` 补丁——事后回放任意历史轮次时，顺着 `messages[0..k]` 就能精确还原那一刻的系统指令与工具集合。
+* **跨厂商无缝切换**：因为第 2 层是厂商无关的 IR，哪怕第 1~3 轮用 Claude、第 4 轮通过 `prepareNextTurn` 切到 GPT，只需更换最底层的 Provider 翻译即可，上面两层完全不动。
+
+---
+
+## 状态怎么读写闭环：快照读出 × 事件写回
+
+理清了 `_state.messages` 里存什么之后，紧接着是一对成双成对的问题：**外壳怎么把历史安全交给会原地修改数组的 `agent-loop`？既然交出去的是副本，运行产生的新消息又是怎么写回 `_state.messages` 的？**
+
+### 1. 读出隔离：为什么只做浅拷贝就能兜住 Mutation？
 
 > 📍 **源码定位**：[`packages/agent/src/agent.ts#L469-L474: createContextSnapshot`](https://github.com/earendil-works/pi/blob/edfe6b2/packages/agent/src/agent.ts#L469-L474)
 
-上一篇提到，`agent-loop` 内部会通过 `context.messages.push(...)` 追加消息，并用 `context.messages[last] = partialMessage` 替换流式中的末尾元素。`Agent` 类用一个只有六行的方法把这层突变挡在了外面：
+上一篇提到，`agent-loop` 内部会直接 `context.messages.push(...)` 追加消息，并用 `context.messages[last] = partialMessage` 替换流式中的末尾元素。`Agent` 在每次驱动底层循环前（无论是新发起的 `runPromptMessages` 还是续跑的 `runContinuation`），都先制作一份浅拷贝快照：
 
 ```typescript
 private createContextSnapshot(): AgentContext {
@@ -120,126 +160,21 @@ private createContextSnapshot(): AgentContext {
 }
 ```
 
-每次驱动底层循环时（不管是新发起的 `runPromptMessages` 还是续跑的 `runContinuation`），传给下层的都不是 `this._state.messages` 本身，而是 `.slice()` 出来的浅拷贝快照。
-
-#### 为什么不需要做深拷贝（Deep Clone）？
-`.slice()` 只复制了数组外壳，里面的历史 Message 对象依然是同一批引用。这之所以安全，依赖一个清晰的不变式：**在 `agent-loop` 的整个执行过程中，被修改的只有“数组的长度与末尾索引的指向”，既有历史消息对象内部的属性不会被原地改写。**
+#### 为什么不需要深拷贝（Deep Clone）？
+`.slice()` 只复制了数组外壳，里面的历史 Message 对象依然共享引用。这之所以安全，依赖一个明确的不变式：**在 `agent-loop` 的整个运行过程中，被修改的只有“数组的长度与末尾索引的指向”，既有历史消息对象内部的属性不会被原地改写。**
 
 * 下层 `push` 新的工具结果，改的是 snapshot 数组，`this._state.messages` 保持不变；
 * 下层流式替换末尾的 `partialMessage`，改的也是 snapshot 最后一个槽位的引用指向。
 
-**已提交的历史只读共享，运行中的增量全在快照里发生。** 这种“外壳浅拷贝 + 历史对象只读”的设计，既实现了数据隔离，又省去了长会话场景下反复深拷贝几十万 Token 文本的 CPU 与内存开销。
+**已提交的历史只读共享，运行中的增量全在快照里发生。** 这种“外壳浅拷贝 + 历史对象只读”的做法，既挡住了状态污染，又省去了长会话场景下反复深拷贝几十万 Token 的 CPU 与内存开销。
 
 ---
 
-## 双队列交互缓冲池：Steering 与 Follow-up
-
-当模型正在执行耗时命令时，用户在输入框发来了新消息。如果直接忽略会损失交互体验，如果立刻粗暴打断又可能浪费已经完成大半的推理或工具执行。
-
-pi 把用户中途输入拆成了两种语义不同的异步队列：**插话纠偏（Steering）**与**追加待办（Follow-up）**。
-
-### 1. 队列实现：`PendingMessageQueue`
-
-> 📍 **源码定位**：[`packages/agent/src/agent.ts#L149-L180`](https://github.com/earendil-works/pi/blob/edfe6b2/packages/agent/src/agent.ts#L149-L180)
-
-```typescript
-class PendingMessageQueue {
-    private messages: AgentMessage[] = [];
-    public mode: QueueMode;
-
-    constructor(mode: QueueMode) {
-        this.mode = mode; // "one-at-a-time" | "all"
-    }
-
-    enqueue(message: AgentMessage): void {
-        this.messages.push(message);
-    }
-
-    peek(): AgentMessage[] {
-        if (this.mode === "all") return this.messages.slice();
-        const first = this.messages[0];
-        return first ? [first] : [];
-    }
-
-    drain(): AgentMessage[] {
-        const drained = this.peek();
-        this.messages = this.messages.slice(drained.length);
-        return drained;
-    }
-}
-```
-
-队列支持两种出队模式（`QueueMode`）：
-* **`one-at-a-time`（单条逐轮消费）**：用户连续输入多条消息时，每轮 Turn 结束后只取出队首一条喂给模型，避免多条指令混在一起稀释注意力或相互冲突；
-* **`all`（整批取出）**：一次性将队列里积压的消息全部注入下一轮上下文。
-
----
-
-### 2. 语义区分：Steering vs Follow-up
-
-| 维度 | 插话纠偏（Steering） | 追加待办（Follow-up） |
-| :--- | :--- | :--- |
-| **外部 API** | `agent.steer(message)` | `agent.followUp(message)` |
-| **优先级** | 高优先级（即时干预） | 低优先级（延后执行） |
-| **拉取时机** | **当前 Turn 结束后**，由内层循环的 `getSteeringMessages` 立刻拉取 | **内层循环无新工具调用、准备停机时**，由外层循环的 `getFollowUpMessages` 唤醒 |
-| **典型场景** | *“刚才找错目录了，改看 `/dist`”* | *“跑完测试后，顺手更新一下文档”* |
-| **调度语义** | 修正当前任务的执行方向 | 当前任务收敛后，衔接下一阶段任务 |
-
-外壳只需要持有这两条轻量队列，再在构造 `AgentLoopConfig` 时把 `() => this.steeringQueue.drain()` 和 `() => this.followUpQueue.drain()` 注入给底层，就把人机协同（Human-in-the-Loop）自然接进了双层 `while` 循环里。
-
----
-
-## 全生命周期调度与事件驱动的状态 Reducer
-
-`agent-loop` 在运行期间持续对外 `emit` 事件，但真正把这些事件折算成稳定会话状态的，是 `Agent` 类的两个核心方法：**`runWithLifecycle`** 与 **`processEvents`**。
-
-### 1. 并发互斥与生命周期管理：`runWithLifecycle`
-
-> 📍 **源码定位**：[`packages/agent/src/agent.ts#L517-L540`](https://github.com/earendil-works/pi/blob/edfe6b2/packages/agent/src/agent.ts#L517-L540)
-
-```typescript
-private async runWithLifecycle(executor: (signal: AbortSignal) => Promise<void>): Promise<void> {
-    // 1. 单实例并发排他锁
-    if (this.activeRun) { // [!code highlight]
-        throw new Error("Agent is already processing. Use steer() or followUp() to queue messages, or wait for completion.");
-    }
-
-    // 2. 为本次执行创建独立的打断器与挂起 Promise
-    const abortController = new AbortController();
-    let resolvePromise = () => {};
-    const promise = new Promise<void>((resolve) => {
-        resolvePromise = resolve;
-    });
-    this.activeRun = { promise, resolve: resolvePromise, abortController }; // [!code highlight]
-
-    // 3. 标记进入流式状态
-    this._state.isStreaming = true;
-    this._state.streamingMessage = undefined;
-    this._state.errorMessage = undefined;
-
-    try {
-        await executor(abortController.signal);
-    } catch (error) {
-        // 4. 异常收敛兜底
-        await this.handleRunFailure(error, abortController.signal.aborted); // [!code highlight]
-    } finally {
-        // 5. 释放运行锁，通知所有等待者
-        this.finishRun(); // [!code highlight]
-    }
-}
-```
-
-这里封装了两个很实用的运行时保障：
-1. **单实例排他锁**：检查 `this.activeRun`，禁止对同一个 `Agent` 实例并发调用两次 `prompt()`（不同会话实例之间互不影响）。正在运行时如果要追加输入，只能走 `steer()` 或 `followUp()`；
-2. **`waitForIdle()` 等待原语**：把 Promise 的 `resolve` 存在 `this.activeRun` 上，直到 `finally` 里的 `finishRun()` 才触发完成。任何外部调用方 `await agent.waitForIdle()`，都能确保等到当前 Run 及其全部事件回调结算完再继续。
-
----
-
-### 2. 真正的历史提交点：`processEvents`
+### 2. 写回提交：`processEvents` 才是真正的状态 Reducer
 
 > 📍 **源码定位**：[`packages/agent/src/agent.ts#L575-L620: processEvents`](https://github.com/earendil-works/pi/blob/edfe6b2/packages/agent/src/agent.ts#L575-L620)
 
-容易误解的一点是：虽然 `agent-loop` 会在快照数组里 `push` 消息，但**真正把消息写入持久会话历史 `this._state.messages` 的，不是底层循环，而是外壳的 `processEvents` 监听器**：
+既然底层循环改的全是快照，新产生的消息什么时候、由谁真正写入持久历史 `this._state.messages`？答案是外壳的 **`processEvents`**——底层每 `emit` 一个事件，都会流经这个中央 Reducer：
 
 ```typescript
 private async processEvents(event: AgentEvent): Promise<void> {
@@ -281,22 +216,117 @@ private async processEvents(event: AgentEvent): Promise<void> {
 }
 ```
 
-这套状态提交链路把“过程态”和“终态”分得很清：
-* 在模型流式输出的几秒钟里，`message_update` 只更新 `_state.streamingMessage` 供前端渲染，不污染 `_state.messages`；
-* **只有收到 `message_end` 时**，完整的消息才会被 `push` 进 `this._state.messages`；
-* 工具执行期间，通过复制更新 `pendingToolCalls` 集合追踪在途工具，方便前端展示执行中状态。
+读写闭环到这里就完全扣上了：
+* 模型流式输出期间，`message_update` 只更新瞬态字段 `_state.streamingMessage` 供 UI 渲染，绝不污染 `_state.messages`；
+* **只有收到 `message_end` 时**，完整终态消息才被 `push` 进 `this._state.messages` 完成 Commit；
+* 工具执行期间，通过替换 `pendingToolCalls` 集合追踪在途工具。
 
-这本质上是轻量的 **Event Sourcing / Reducer 模式**：底层只负责按顺序上报发生了什么事实（Event），外壳作为唯一的 Reducer，按确定规则把事件折叠成稳定的会话状态。
+这本质上是轻量的 **Event Sourcing / Reducer 模式**：底层只负责按顺序上报发生了什么事实（Event），外壳作为唯一的写入点，按确定规则把事件折算成稳定状态。
 
 ---
 
-### 3. 异常兜底：为什么 `handleRunFailure` 能避免消费端悬挂？
+## 运行中怎么管并发与插话：互斥锁与双队列缓冲池
+
+解决了单次运行的“读写闭环”，接下来面对的是更真实的人机交互问题：**一次运行往往持续几十秒，期间如果有新的外部触发进来怎么办？**
+
+### 1. 入口排他锁与等待原语：`runWithLifecycle`
+
+> 📍 **源码定位**：[`packages/agent/src/agent.ts#L517-L540`](https://github.com/earendil-works/pi/blob/edfe6b2/packages/agent/src/agent.ts#L517-L540)
+
+`Agent` 把所有会驱动循环的入口都收口进 `runWithLifecycle`，在最外层加了一把单实例排他锁：
+
+```typescript
+private async runWithLifecycle(executor: (signal: AbortSignal) => Promise<void>): Promise<void> {
+    // 1. 单实例并发排他锁
+    if (this.activeRun) { // [!code highlight]
+        throw new Error("Agent is already processing. Use steer() or followUp() to queue messages, or wait for completion.");
+    }
+
+    // 2. 为本次执行创建独立的打断器与挂起 Promise
+    const abortController = new AbortController();
+    let resolvePromise = () => {};
+    const promise = new Promise<void>((resolve) => {
+        resolvePromise = resolve;
+    });
+    this.activeRun = { promise, resolve: resolvePromise, abortController }; // [!code highlight]
+
+    // 3. 标记进入流式状态
+    this._state.isStreaming = true;
+    this._state.streamingMessage = undefined;
+    this._state.errorMessage = undefined;
+
+    try {
+        await executor(abortController.signal);
+    } catch (error) {
+        // 4. 异常收敛兜底
+        await this.handleRunFailure(error, abortController.signal.aborted); // [!code highlight]
+    } finally {
+        // 5. 释放运行锁，通知所有等待者
+        this.finishRun(); // [!code highlight]
+    }
+}
+```
+
+这里封装了两项基础保障：
+* **单实例排他锁**：通过 `this.activeRun` 禁止对同一个 `Agent` 实例并发调用两次 `prompt()`（不同会话实例之间互不影响），防止共享状态机竞态；
+* **`waitForIdle()` 等待原语**：将 Promise 的 `resolve` 挂在 `this.activeRun` 上，直到 `finally` 里的 `finishRun()` 才结算释放，确保外部 `await agent.waitForIdle()` 一定等到当前 Run 及所有事件回调全部结束。
+
+---
+
+### 2. 运行中想插话怎么办？双队列缓冲池（Steering vs Follow-up）
+
+> 📍 **源码定位**：[`packages/agent/src/agent.ts#L149-L180`](https://github.com/earendil-works/pi/blob/edfe6b2/packages/agent/src/agent.ts#L149-L180)
+
+看 `runWithLifecycle` 报错里那句提示就能明白设计意图：`"Agent is already processing. Use steer() or followUp() to queue messages..."`。既然运行中不能直接重入 `prompt()`，用户中途输入就交给外壳维护的两条异步缓冲队列 `PendingMessageQueue`：
+
+```typescript
+class PendingMessageQueue {
+    private messages: AgentMessage[] = [];
+    public mode: QueueMode;
+
+    constructor(mode: QueueMode) {
+        this.mode = mode; // "one-at-a-time" | "all"
+    }
+
+    enqueue(message: AgentMessage): void {
+        this.messages.push(message);
+    }
+
+    peek(): AgentMessage[] {
+        if (this.mode === "all") return this.messages.slice();
+        const first = this.messages[0];
+        return first ? [first] : [];
+    }
+
+    drain(): AgentMessage[] {
+        const drained = this.peek();
+        this.messages = this.messages.slice(drained.length);
+        return drained;
+    }
+}
+```
+
+队列支持两种消费策略（`QueueMode`）：`one-at-a-time`（每轮只放一条，防止连续多条指令互相干扰）和 `all`（整批取出）。两条队列在语义和拉取时机上泾渭分明：
+
+| 维度 | 插话纠偏（Steering） | 追加待办（Follow-up） |
+| :--- | :--- | :--- |
+| **外部 API** | `agent.steer(message)` | `agent.followUp(message)` |
+| **优先级** | 高优先级（即时干预） | 低优先级（延后执行） |
+| **拉取时机** | **当前 Turn 结束后**，由内层循环的 `getSteeringMessages` 立刻拉取 | **内层循环无新工具调用、准备停机时**，由外层循环的 `getFollowUpMessages` 唤醒 |
+| **典型场景** | *“刚才找错目录了，改看 `/dist`”* | *“跑完测试后，顺手更新一下文档”* |
+| **调度语义** | 修正当前任务的执行方向 | 当前任务收敛后，衔接下一阶段任务 |
+
+外壳在构造 `AgentLoopConfig` 时，只需要把 `() => this.steeringQueue.drain()` 和 `() => this.followUpQueue.drain()` 注入给底层，就能把人机协同（Human-in-the-Loop）无侵入地接入双层 `while` 循环。
+
+---
+
+## 崩了怎么收口：`handleRunFailure` 与异常事件链
 
 > 📍 **源码定位**：[`packages/agent/src/agent.ts#L542-L559: handleRunFailure`](https://github.com/earendil-works/pi/blob/edfe6b2/packages/agent/src/agent.ts#L542-L559)
 
-上一篇提到，如果外部调用的是 `agentLoop`（返回 `EventStream`、内部用 `void runAgentLoop(...)` 启动的包装），底层一旦抛未捕获异常，消费端可能永远等不到 `agent_end`。
+最后回到 `runWithLifecycle` 的 `catch` 分支。在 `01.1` 中我们提到，如果外部调用的是 `agentLoop`（返回 `EventStream`、内部用 `void runAgentLoop(...)` 启动的包装），底层抛未捕获异常时消费端可能永远等不到 `agent_end`。
 
-**`Agent` 类之所以能兜住这个问题，关键在于它绕过了 `agentLoop` 的 `EventStream` 包装，在 `executor` 里直接 `await runAgentLoop(...)` / `await runAgentLoopContinue(...)`，并将 `(event) => this.processEvents(event)` 直接作为 `emit` 回调传入。** 因此，底层抛出的任何未捕获异常都会沿 Promise 链冒泡回 `runWithLifecycle` 的 `catch` 分支，交给 `handleRunFailure` 统一收口：
+**`Agent` 外壳之所以能兜住这个问题，是因为它绕过了 `agentLoop` 的 `EventStream` 包装，在 `executor` 里直接 `await runAgentLoop(...)` / `await runAgentLoopContinue(...)`，并把 `(event) => this.processEvents(event)` 直接作为 `emit` 回调传入。** 因此，底层任何未捕获异常都会沿 Promise 链冒泡进 `runWithLifecycle` 的 `catch`，交由 `handleRunFailure` 统一收尾：
 
 ```typescript
 private async handleRunFailure(error: unknown, aborted: boolean): Promise<void> {
@@ -320,26 +350,26 @@ private async handleRunFailure(error: unknown, aborted: boolean): Promise<void> 
 }
 ```
 
-一旦底层执行抛出未预期异常：
-1. `runWithLifecycle` 的 `catch` 捕获错误；
-2. `handleRunFailure` 现场合成一条带 `errorMessage` 与 `stopReason` 的标准 `failureMessage`；
-3. 按事件协议严格补发 `message_start → message_end → turn_end → agent_end`，让前端订阅者按正常收尾流程退出渲染；
+完整的故障收口分四步：
+1. `runWithLifecycle` 的 `catch` 捕获未预期错误；
+2. `handleRunFailure` 现场合成一条带 `errorMessage` 和 `stopReason` 的标准 `failureMessage`；
+3. 按事件协议补发 `message_start → message_end → turn_end → agent_end`，让前端订阅者按常规路径退出渲染并记录错误消息；
 4. `finally` 执行 `finishRun()`，重置 `isStreaming` 并唤醒所有 `waitForIdle()` 等待者。
 
-这样一来，无论底层是网络断开、模型客户端崩溃还是钩子抛错，状态机都不会卡在“永久流式中”。
+无论底层是网络断开、模型客户端报错还是钩子抛异常，外壳状态机都不会悬死。
 
 ---
 
 ## 设计边界与工程权衡
 
-`Agent` 外壳把单机交互所需的隔离、缓冲和异常收口都做得很利落，但如果放进更大的生产基础设施里看，仍有三条清晰的边界需要注意：
+`Agent` 外壳把单机多轮交互所需的隔离、缓冲与兜底做得很紧凑，但如果放进生产级分布式基础设施里，还有三条边界需要提前看清：
 
-1. **状态仅驻留内存，未负责持久化**：  
-   `this._state.messages` 只存在进程内存中，进程 OOM 或重启后历史即丢失。真正落盘（如 JSONL 日志、Checkpoint 或数据库持久化）交给了更上层的 Session 管理器（`packages/coding-agent`）。
+1. **状态仅驻留内存，未负责落盘**：  
+   `this._state.messages` 只存在进程内存中，进程 OOM 或重启即丢失。持久化（如 JSONL 日志、Checkpoint 或数据库存储）交给了更上层的 Session 管理器（`packages/coding-agent`）。
 2. **串行 `await` 监听器的背压风险**：  
    `processEvents` 末尾采用 barrier 语义逐个 `await listener(...)`，保证 UI 严格有序，但慢消费者会直接拖慢状态推进与下一轮调度（具体权衡与宿主解耦方式见 [01.3 事件体系](/posts/pi-agent-streaming-and-interaction/)）。
 3. **单实例排他锁仅适配单机单会话模型**：  
-   `this.activeRun` 依赖单进程内存变量互斥。在多 Worker 水平扩展的后端服务里，同一个会话的请求可能路由到不同节点，需要把互斥锁下沉到分布式租约（Lease）或任务队列分区里。
+   `this.activeRun` 依赖单进程内存变量互斥。在多 Worker 水平扩展的服务端架构里，同一会话的请求可能落到不同节点，需要把互斥锁下沉到分布式租约（Lease）或任务队列分区。
 
 ---
 
@@ -350,9 +380,9 @@ private async handleRunFailure(error: unknown, aborted: boolean): Promise<void> 
 | 层次 | 源码位置 | 核心职责 |
 | :--- | :--- | :--- |
 | **无状态内核（Core）** | `packages/agent/src/agent-loop.ts` | 双层 `while` 推进与四类终止条件、三阶段工具防御管线、错误转 Observation、流式事件折叠 |
-| **有状态外壳（Shell）** | `packages/agent/src/agent.ts` | `MutableAgentState` 会话容器、`createContextSnapshot` 浅拷贝隔离、Steering / Follow-up 双队列、`processEvents` Reducer、单实例锁与异常事件链兜底 |
+| **有状态外壳（Shell）** | `packages/agent/src/agent.ts` | `MutableAgentState` Transcript 容器、`createContextSnapshot` 浅拷贝隔离、`processEvents` Reducer、单实例锁与双队列、异常事件链兜底 |
 
-内核专注跑完每一次循环，外壳专注守住跨轮状态与人机交互边界。接下来我们可以从这条主线往两个方向继续深入：向上看上下文窗口撑爆后如何压缩与重建，或者横向看事件体系如何驱动宿主 UI。
+内核专注跑完每一次循环，外壳专注守住跨轮状态与人机交互边界。下一篇我们顺着 `processEvents` 往外再走一步，拆解 pi 的四层事件协议如何把运行过程实时呈现给终端和 Web 宿主。
 
 > 上一篇：[Agent Infra 01.1｜拆解 pi 的 agent-loop：从 ReAct 到无状态执行内核](/posts/from-react-theory-to-pi-agent-loop/)
 
